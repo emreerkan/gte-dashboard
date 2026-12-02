@@ -1,0 +1,82 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, localeFromSearch, sortRows } from '../public/logic.js'
+
+const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
+
+const three = [
+  r({ path: 'a', needsReview: true }),
+  r({ path: 'b', needsTranslation: true }),
+  r({ path: 'c', state: 'no-set', percent: null, waiting: null, untranslated: null, fuzzy: null }),
+]
+
+test('filterRows', () => {
+  assert.equal(filterRows(three, 'work').length, 2)
+  assert.deepEqual(filterRows(three, 'review').map((x) => x.path), ['a'])
+  assert.deepEqual(filterRows(three, 'translate').map((x) => x.path), ['b'])
+  assert.equal(filterRows(three, 'all').length, 3)
+})
+
+test('countTabs', () => {
+  assert.deepEqual(countTabs(three), { work: 2, review: 1, translate: 1, all: 3 })
+})
+
+test('sortRows work order', () => {
+  const rows = [
+    r({ path: 'w17', waiting: 17, untranslated: 1516 }),
+    r({ path: 'noset', state: 'no-set', waiting: null, untranslated: null, fuzzy: null, percent: null }),
+    r({ path: 'w483', waiting: 483, untranslated: 1266 }),
+    r({ path: 'w0', waiting: 0, untranslated: 1526 }),
+  ]
+  assert.deepEqual(sortRows(rows, 'work', 'desc').map((x) => x.path), ['w483', 'w17', 'w0', 'noset'])
+  assert.equal(rows[0].path, 'w17', 'input not mutated')
+})
+
+test('sortRows keeps no-set, loading and error last on percent asc', () => {
+  const rows = [
+    r({ path: 'load', state: 'loading', percent: null }),
+    r({ path: 'p90', percent: 90 }),
+    r({ path: 'noset', state: 'no-set', percent: null }),
+    r({ path: 'p10', percent: 10 }),
+  ]
+  const out = sortRows(rows, 'percent', 'asc').map((x) => x.path)
+  assert.deepEqual(out.slice(0, 2), ['p10', 'p90'])
+  assert.deepEqual(new Set(out.slice(2)), new Set(['load', 'noset']))
+  assert.deepEqual(sortRows(rows, 'percent', 'desc').map((x) => x.path).slice(0, 2), ['p90', 'p10'])
+})
+
+test('sortRows by label and age', () => {
+  const rows = [r({ path: '1', label: 'b', fetchedAt: 10 }), r({ path: '2', label: 'a', fetchedAt: 5 })]
+  assert.deepEqual(sortRows(rows, 'label', 'asc').map((x) => x.label), ['a', 'b'])
+  assert.deepEqual(sortRows(rows, 'age', 'desc').map((x) => x.path), ['2', '1'], 'oldest first')
+})
+
+test('formatAge', () => {
+  assert.equal(formatAge(30_000), 'now')
+  assert.equal(formatAge(180_000), '3m')
+  assert.equal(formatAge(7_200_000), '2h')
+  assert.equal(formatAge(432_000_000), '5d')
+})
+
+test('localeFromSearch', () => {
+  assert.equal(localeFromSearch('?locale=de%2Fformal'), 'de/formal')
+  assert.equal(localeFromSearch('?locale=tr&tab=review'), 'tr')
+  assert.equal(localeFromSearch(''), null)
+})
+
+test('branchOf', () => {
+  assert.equal(branchOf('wp/7.1.x/admin'), '7.1.x')
+  assert.equal(branchOf('wp/4.7.x'), '4.7.x')
+  assert.equal(branchOf('wp/dev'), null)
+  assert.equal(branchOf('meta/forums'), null)
+})
+
+test('latestBranches', () => {
+  assert.deepEqual(latestBranches(['wp/4.7.x', 'wp/7.1.x/cc', 'wp/7.0.x', 'wp/6.10.x', 'wp/6.9.x', 'wp/dev']), ['7.1.x', '7.0.x', '6.10.x'])
+})
+
+test('applyBranchFilter', () => {
+  const rows = ['wp/7.1.x/admin', 'wp/dev', 'meta/forums', 'wp/6.9.x'].map((path) => r({ path }))
+  assert.deepEqual(applyBranchFilter(rows, 'latest', ['7.1.x']).map((x) => x.path), ['wp/7.1.x/admin', 'wp/dev', 'meta/forums'])
+  assert.equal(applyBranchFilter(rows, 'all', ['7.1.x']).length, 4)
+})

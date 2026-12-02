@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GTE dashboard</title>
+  <meta name="description" content="Translation status of WordPress core projects per locale, for General Translation Editors.">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="sprite" width="0" height="0" aria-hidden="true">
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+    </symbol>
+  </svg>
+
+  <header class="top">
+    <h1>GTE dashboard</h1>
+    <div class="locale">
+      <label for="locale">Locale</label>
+      <select id="locale"><option value="">Choose a locale…</option></select>
+    </div>
+    <p class="meta" id="meta" aria-live="polite"></p>
+    <button type="button" id="refresh-all" class="btn" hidden>
+      <svg width="16" height="16" aria-hidden="true"><use href="#i-refresh"/></svg>
+      <span>Refresh</span>
+    </button>
+  </header>
+
+  <main>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <p class="hint" id="hint">Choose your locale to see which WordPress core projects need translation or review.</p>
+
+    <section id="view" hidden>
+      <div class="controls">
+        <div class="tabs" role="group" aria-label="Show">
+          <button type="button" class="tab" data-tab="work" aria-pressed="true">Needs work <span class="n"></span></button>
+          <button type="button" class="tab" data-tab="review" aria-pressed="false">Review <span class="n"></span></button>
+          <button type="button" class="tab" data-tab="translate" aria-pressed="false">Translate <span class="n"></span></button>
+          <button type="button" class="tab" data-tab="all" aria-pressed="false">All <span class="n"></span></button>
+        </div>
+        <div class="branches" role="group" aria-label="WordPress branches">
+          <span class="label">WordPress branches</span>
+          <button type="button" class="seg" data-branches="latest" aria-pressed="true">Latest 3</button>
+          <button type="button" class="seg" data-branches="all" aria-pressed="false">All</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" data-sort="label"><button type="button">Project</button></th>
+              <th scope="col" data-sort="percent" class="num"><button type="button">%</button></th>
+              <th scope="col" data-sort="waiting" class="num"><button type="button">Waiting</button></th>
+              <th scope="col" data-sort="untranslated" class="num"><button type="button">Untranslated</button></th>
+              <th scope="col" data-sort="fuzzy" class="num"><button type="button">Fuzzy</button></th>
+              <th scope="col" data-sort="age" class="num"><button type="button">Age</button></th>
+              <th scope="col"><span class="sr-only">Refresh</span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="empty" hidden></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Data from the <a href="https://translate.wordpress.org/">translate.wordpress.org</a> API. Rows older than 15 minutes refresh when you open the page; one request every few seconds, so a full refresh takes a few minutes. Waiting = suggestions to review.</p>
+  </footer>
+</body>
+</html>
