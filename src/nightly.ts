@@ -11,6 +11,8 @@ const DAY = 24 * 60 * MIN
 export const ACTIVE_WINDOW_MS = 7 * DAY
 /** How long the run waits between checks for a pause end or budget room. */
 const WAIT_MS = 5 * MIN
+/** Tries per locale: a 429 can cut a locale's queue; the next try fetches only what is left. */
+const LOCALE_TRIES = 3
 /** A run gives up what is left after this long, well before the next one. */
 export const RUN_LIMIT_MS = 20 * 60 * MIN
 
@@ -70,11 +72,15 @@ export async function runNight(d: NightDeps, deadline: number): Promise<{ locale
   }
   const keys = d.locales()
   let done = 0
-  for (const key of keys) {
-    if (!(await waitFor(d.hasRoom))) break
-    d.refreshPanels(key)
-    await d.panelsIdle()
-    done++
+  outer: for (const key of keys) {
+    for (let i = 0; i < LOCALE_TRIES; i++) {
+      if (!(await waitFor(d.hasRoom))) break outer
+      d.refreshPanels(key)
+      await d.panelsIdle()
+      // A pause (429, block, 5xx) drops the rest of the queue: try this locale again after it.
+      if (d.ready()) { done++; continue outer }
+    }
+    d.log(`nightly: ${key} was cut ${LOCALE_TRIES} times; its old panels wait for the next run`)
   }
   return { locales: done, skipped: keys.length - done }
 }

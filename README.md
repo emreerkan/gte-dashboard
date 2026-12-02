@@ -42,7 +42,7 @@ Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (o
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel
 refresh button in the last 7 days. Opening the page does not count, and the night run does
 not count either, so a locale that nobody works on drops out. The run takes one locale at a
-time and waits while the hourly budget has less than room for one locale plus 40 requests
+time; if a 429 cuts a locale, it tries that locale again after the pause (3 times at most). It waits while the hourly budget has less than room for one locale plus 40 requests
 for people. It gives the top 500 history one point a day. A restart after a missed run
 starts it at once; a new install waits for the first scheduled time.
 
@@ -52,16 +52,19 @@ branches: 24 hours), read through the upstream edge cache (15 minutes), so data 
 to ~30 minutes old. Crawlers that only load the page never cause upstream requests.
 
 Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`. A 429
-is not retried: all requests pause for 15 minutes or `Retry-After`, whichever is
-longer. 401/403/407/451 and a non-JSON answer pause the same way. A restart (a deploy) keeps the
+is not retried: all requests pause for 15 minutes. translate.wordpress.org sends no
+`Retry-After` with its 429s (every one logged so far), so the 15 minutes always apply; if
+a `Retry-After` longer than that ever comes, it is honoured. 401/403/407/451 and a non-JSON answer pause the same way. A restart (a deploy) keeps the
 pause, the gap after the last request and the hourly budget, and continues an unfinished
 refresh run unless the host is paused. 5xx is retried
 after 10/30/90 s, then pauses. The request rate has a fixed ceiling
 (60 s / `GAP_MS` per minute while a run is active), whatever the traffic.
 
 translate.wordpress.org publishes no rate limit for its API. Measured: from a
-residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request at
-a 3 s gap got a 429 at request 8, a 5 s gap at request 34, a 6 s gap at request 41, and a 10 s gap caused none over a full run. Answers from the edge cache count
+residential IP, a 3 s gap caused no 429; from a datacenter IP, a 3 s gap got a 429 at
+request 8, a 5 s gap at request 34, a 6 s gap at request 41, and a 10 s gap caused none
+over a full run of API calls. The locale pages (HTML: waiting lists, top 500) are stricter:
+at the 10 s gap, a 429 came after 12 to 13 requests in about 3.5 minutes. Answers from the edge cache count
 toward the limit too (the 429 comes before the cache), so reading through the cache
 does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 

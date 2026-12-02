@@ -120,3 +120,32 @@ test('createNightly: a timer that fires a moment early does not schedule the sam
   assert.equal(s.runs(), 0)
   assert.deepEqual(s.timers, [5 + DAY])
 })
+
+test('runNight: a locale cut by a pause is tried again after the pause, at most 3 times', async () => {
+  let paused = false
+  let presses = 0
+  const { d, calls } = deps({
+    locales: () => ['tr'],
+    ready: () => !paused,
+    hasRoom: () => !paused,
+    // The first two tries of tr get a 429 that pauses the host; the pause ends after one wait.
+    refreshPanels: (k) => { presses++; calls.push(`panels ${k}`); if (presses <= 2) paused = true },
+    sleep: async () => { paused = false; calls.push('sleep') },
+  })
+  const r = await runNight(d, Date.UTC(2026, 11, 3, 20))
+  assert.equal(presses, 3)
+  assert.deepEqual(r, { locales: 1, skipped: 0 })
+  assert.deepEqual(calls.filter((c) => c !== 'panels idle'), ['core', 'core idle', 'panels tr', 'sleep', 'panels tr', 'sleep', 'panels tr'])
+})
+
+test('runNight: a locale cut 3 times counts as skipped', async () => {
+  let paused = false
+  const { d } = deps({
+    locales: () => ['tr'],
+    ready: () => !paused,
+    hasRoom: () => !paused,
+    refreshPanels: () => { paused = true },
+    sleep: async () => { paused = false },
+  })
+  assert.deepEqual(await runNight(d, Date.UTC(2026, 11, 3, 20)), { locales: 0, skipped: 1 })
+})
