@@ -1,0 +1,184 @@
+# Projects shown on the dashboard. Edit by hand; one path per line.
+# Started as a copy of the 56 core projects in polyglots-data core/tm.yaml (2026-12-01).
+# Release branches: 4 paths each (root, cc, admin, admin/network).
+projects:
+  - path: wp/dev
+  - path: wp/dev/admin
+  - path: wp/dev/cc
+  - path: wp/dev/admin/network
+  - path: wp-plugins/gutenberg/dev
+  - path: wp-plugins/gutenberg/dev-readme
+  - path: wp-plugins/woocommerce/dev
+  - path: wp-plugins/woocommerce/dev-readme
+  - path: wp-plugins/buddypress/dev
+  - path: wp-plugins/buddypress/dev-readme
+  - path: wp-plugins/bbpress/dev
+  - path: wp-plugins/bbpress/dev-readme
+  - path: wp-plugins/glotpress/dev
+  - path: wp-plugins/glotpress/dev-readme
+  - path: apps/android/dev
+  - path: apps/ios/dev
+  - path: apps/ios/release-notes
+  - path: apps/android/release-notes
+  - path: meta/wordpress-org
+  - path: meta/rosetta
+  - path: meta/themes
+  - path: meta/plugins-v3
+  - path: meta/pattern-directory
+  - path: meta/forums
+  - path: meta/learn-wordpress
+  - path: meta/get-involved
+  - path: meta/wordcamp
+  - path: meta/openverse
+  - path: meta/browsehappy
+  - path: meta/o2
+  - path: meta/p2-breathe
+  - path: meta/wp20
+  - path: wp-themes/twentytwentyone
+  - path: wp-themes/twentytwentyfive
+  - path: wp-themes/storefront
+  - path: wp-themes/twentytwentyfour
+  - path: wp-plugins/ai-provider-for-anthropic/dev-readme
+  - path: wp-plugins/ai/dev
+  - path: wp-plugins/classic-editor/dev
+  - path: wp-plugins/performance-lab/dev
+  - path: wp-plugins/bp-classic/dev-readme
+  - path: wp-plugins/classic-editor/dev-readme
+  - path: wp-plugins/bp-classic/dev
+  - path: wp-plugins/performance-lab/dev-readme
+  - path: wp-plugins/debug-bar/dev
+  - path: wp-plugins/debug-bar/dev-readme
+  - path: wp-plugins/optimization-detective/dev
+  - path: wp-plugins/health-check/dev
+  - path: wp-plugins/health-check/dev-readme
+  - path: wp-plugins/optimization-detective/dev-readme
+  - path: wp-plugins/secure-custom-fields/dev-readme
+  - path: wp-plugins/embed-optimizer/dev-readme
+  - path: wp-plugins/embed-optimizer/dev
+  - path: wp-plugins/image-prioritizer/dev
+  - path: wp-plugins/image-prioritizer/dev-readme
+  - path: wp-plugins/secure-custom-fields/dev
+  # WordPress release branches, newest first. 4.7.x still gets security releases.
+  - path: wp/7.1.x
+  - path: wp/7.1.x/cc
+  - path: wp/7.1.x/admin
+  - path: wp/7.1.x/admin/network
+  - path: wp/7.0.x
+  - path: wp/7.0.x/cc
+  - path: wp/7.0.x/admin
+  - path: wp/7.0.x/admin/network
+  - path: wp/6.9.x
+  - path: wp/6.9.x/cc
+  - path: wp/6.9.x/admin
+  - path: wp/6.9.x/admin/network
+  - path: wp/6.8.x
+  - path: wp/6.8.x/cc
+  - path: wp/6.8.x/admin
+  - path: wp/6.8.x/admin/network
+  - path: wp/6.7.x
+  - path: wp/6.7.x/cc
+  - path: wp/6.7.x/admin
+  - path: wp/6.7.x/admin/network
+  - path: wp/6.6.x
+  - path: wp/6.6.x/cc
+  - path: wp/6.6.x/admin
+  - path: wp/6.6.x/admin/network
+  - path: wp/6.5.x
+  - path: wp/6.5.x/cc
+  - path: wp/6.5.x/admin
+  - path: wp/6.5.x/admin/network
+  - path: wp/6.4.x
+  - path: wp/6.4.x/cc
+  - path: wp/6.4.x/admin
+  - path: wp/6.4.x/admin/network
+  - path: wp/6.3.x
+  - path: wp/6.3.x/cc
+  - path: wp/6.3.x/admin
+  - path: wp/6.3.x/admin/network
+  - path: wp/6.2.x
+  - path: wp/6.2.x/cc
+  - path: wp/6.2.x/admin
+  - path: wp/6.2.x/admin/network
+  - path: wp/6.1.x
+  - path: wp/6.1.x/cc
+  - path: wp/6.1.x/admin
+  - path: wp/6.1.x/admin/network
+  - path: wp/6.0.x
+  - path: wp/6.0.x/cc
+  - path: wp/6.0.x/admin
+  - path: wp/6.0.x/admin/network
+  - path: wp/5.9.x
+  - path: wp/5.9.x/cc
+  - path: wp/5.9.x/admin
+  - path: wp/5.9.x/admin/network
+  - path: wp/5.8.x
+  - path: wp/5.8.x/cc
+  - path: wp/5.8.x/admin
+  - path: wp/5.8.x/admin/network
+  - path: wp/5.7.x
+  - path: wp/5.7.x/cc
+  - path: wp/5.7.x/admin
+  - path: wp/5.7.x/admin/network
+  - path: wp/5.6.x
+  - path: wp/5.6.x/cc
+  - path: wp/5.6.x/admin
+  - path: wp/5.6.x/admin/network
+  - path: wp/5.5.x
+  - path: wp/5.5.x/cc
+  - path: wp/5.5.x/admin
+  - path: wp/5.5.x/admin/network
+  - path: wp/5.4.x
+  - path: wp/5.4.x/cc
+  - path: wp/5.4.x/admin
+  - path: wp/5.4.x/admin/network
+  - path: wp/5.3.x
+  - path: wp/5.3.x/cc
+  - path: wp/5.3.x/admin
+  - path: wp/5.3.x/admin/network
+  - path: wp/5.2.x
+  - path: wp/5.2.x/cc
+  - path: wp/5.2.x/admin
+  - path: wp/5.2.x/admin/network
+  - path: wp/5.1.x
+  - path: wp/5.1.x/cc
+  - path: wp/5.1.x/admin
+  - path: wp/5.1.x/admin/network
+  - path: wp/5.0.x
+  - path: wp/5.0.x/cc
+  - path: wp/5.0.x/admin
+  - path: wp/5.0.x/admin/network
+  - path: wp/4.9.x
+  - path: wp/4.9.x/cc
+  - path: wp/4.9.x/admin
+  - path: wp/4.9.x/admin/network
+  - path: wp/4.8.x
+  - path: wp/4.8.x/cc
+  - path: wp/4.8.x/admin
+  - path: wp/4.8.x/admin/network
+  - path: wp/4.7.x
+  - path: wp/4.7.x/cc
+  - path: wp/4.7.x/admin
+  - path: wp/4.7.x/admin/network
+
+# Display names for path slugs that title case gets wrong.
+# Key: the path without a trailing dev / dev-readme segment.
+labels:
+  wp-plugins/woocommerce: WooCommerce
+  wp-plugins/buddypress: BuddyPress
+  wp-plugins/bbpress: bbPress
+  wp-plugins/glotpress: GlotPress
+  wp-plugins/bp-classic: BP Classic
+  wp-plugins/ai: AI
+  wp-plugins/ai-provider-for-anthropic: AI Provider for Anthropic
+  wp-themes/twentytwentyone: Twenty Twenty-One
+  wp-themes/twentytwentyfour: Twenty Twenty-Four
+  wp-themes/twentytwentyfive: Twenty Twenty-Five
+  meta/wordpress-org: WordPress.org
+  meta/plugins-v3: Plugin Directory
+  meta/themes: Theme Directory
+  meta/wp20: WP20
+  meta/o2: o2
+  meta/p2-breathe: P2 Breathe
+  meta/browsehappy: Browse Happy
+  meta/wordcamp: WordCamp
+  meta/learn-wordpress: Learn WordPress

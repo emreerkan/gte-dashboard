@@ -1,0 +1,29 @@
+/** Upstream identity. Never send an Origin header: the API varies its edge cache on it. */
+export const USER_AGENT = 'gte-dashboard (+ada.tools/gte-dashboard)'
+export const API_BASE = 'https://translate.wordpress.org/api/projects/'
+export const SITE_BASE = 'https://translate.wordpress.org/projects/'
+
+/** Politeness budget towards translate.wordpress.org. */
+export const GAP_MS = 3000
+export const TIMEOUT_MS = 15_000
+export const BACKOFF_MS = [10_000, 30_000, 90_000]
+export const ATTEMPTS = 4
+export const RETRY_AFTER_CAP_MS = 300_000
+export const MAX_NETWORK_FAILURES = 5
+
+/** On page open, refresh projects older than this (the upstream edge cache TTL). */
+export const MAX_AGE_MS = 900_000
+/** Refresh buttons refresh projects older than this. */
+export const MIN_AGE_MS = 120_000
+/** After a failed run (429, 5xx, network), no upstream request for at least this long. */
+export const PAUSE_MS = 900_000
+
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string } {
+  const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
+  return {
+    port: Number(e.PORT ?? 3030),
+    host: e.HOST ?? '127.0.0.1',
+    dataDir: e.DATA_DIR ?? './data',
+    basePath,
+  }
+}
