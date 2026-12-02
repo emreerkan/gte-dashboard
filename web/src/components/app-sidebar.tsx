@@ -7,7 +7,7 @@ import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
+  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
@@ -18,6 +18,10 @@ type Item = { view: View; label: string; icon: ReactNode; badge?: string | null;
 
 export function AppSidebar({ d }: { d: Dashboard }) {
   const { ui, status, extras } = d
+  // On a phone the sidebar is a sheet over the page: close it after a navigation.
+  // The refresh buttons keep it open, because their result shows in the sidebar.
+  const { isMobile, setOpenMobile } = useSidebar()
+  const go = (f: () => void) => () => { f(); if (isMobile) setOpenMobile(false) }
   const x = derive(status, extras, ui.branches, ui.order, d.hidden)
   const items: Item[] = [
     { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
@@ -39,12 +43,12 @@ export function AppSidebar({ d }: { d: Dashboard }) {
           href="./"
           className="flex items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="Start page: choose a locale"
-          onClick={(e) => { e.preventDefault(); d.goHome() }}
+          onClick={(e) => { e.preventDefault(); go(d.goHome)() }}
         >
           <FileText className="size-5 text-primary" aria-hidden="true" />
           <span className="font-semibold">GTE dashboard</span>
         </a>
-        <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => d.update({ locale, view: ui.view })} />
+        <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -53,7 +57,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
             <SidebarMenu>
               {items.map((it) => (
                 <SidebarMenuItem key={it.view}>
-                  <SidebarMenuButton isActive={ui.view === it.view} onClick={() => d.update({ view: it.view })} disabled={!ui.locale && it.view !== 'overview' && it.view !== 'links'}>
+                  <SidebarMenuButton isActive={ui.view === it.view} onClick={go(() => d.update({ view: it.view }))} disabled={!ui.locale && it.view !== 'overview' && it.view !== 'links'}>
                     {it.icon}
                     <span>{it.label}</span>
                   </SidebarMenuButton>
