@@ -125,3 +125,13 @@ wrong.
 A single Node process: run `npm run build`, then `npm start`. The server needs
 `dist/`, `src/` and `projects.yaml`; keep `DATA_DIR` on persistent storage. Put it
 behind any reverse proxy and set `BASE_PATH` and `PUBLIC_URL` to match.
+
+## Contributing
+
+To add a project for everyone, open a pull request that changes `projects.yaml`. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for that, for code changes and for the rules that
+keep the requests to wordpress.org polite.
+
+## License
+
+[MIT](LICENSE)

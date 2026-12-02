@@ -2,7 +2,8 @@
   "name": "gte-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "Translation status of WordPress core projects per locale, for General Translation Editors",
+  "description": "Translation work per WordPress locale for General Translation Editors: core projects, open requests, plugins, themes and the top 500",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"
