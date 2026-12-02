@@ -101,3 +101,10 @@ export function latestOnly() {
     isCurrent: (token) => token === seq,
   }
 }
+
+/** Text for rows whose status is unknown (loading or failed first fetch), or null. */
+export function unknownNote(rows) {
+  const n = rows.filter((r) => r.state === 'loading' || r.state === 'error').length
+  if (n === 0) return null
+  return n === 1 ? '1 project has no data yet; it may also need work.' : `${n} projects have no data yet; they may also need work.`
+}

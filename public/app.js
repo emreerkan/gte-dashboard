@@ -1,4 +1,4 @@
-import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows } from './logic.js'
+import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from './logic.js'
 
 const POLL_MS = 10_000
 const MIN_AGE_MS = 120_000
@@ -155,9 +155,12 @@ function render() {
 
   const rows = sortRows(filterRows(scoped, ui.tab), ui.sort.key, ui.sort.dir)
   $('rows').replaceChildren(...rows.map((r) => renderRow(r, now, Boolean(s.pausedUntil))))
+  const unknown = unknownNote(scoped)
+  $('unknown').textContent = unknown ?? ''
+  $('unknown').hidden = !unknown || ui.tab === 'all'
   const empty = $('empty')
   empty.hidden = rows.length > 0
-  empty.textContent = ui.tab === 'all' ? 'No projects.' : 'Nothing to do in this view.'
+  empty.textContent = ui.tab === 'all' ? 'No projects.' : unknown ? 'Nothing to do among the projects with data.' : 'Nothing to do in this view.'
 }
 
 function countCell(value, href) {

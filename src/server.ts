@@ -74,7 +74,8 @@ export function createServer(d: ServerDeps): http.Server {
     const s = STATIC[path]
     if (read && s) {
       const body = await readFile(join(d.publicDir, s.file))
-      const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'public, max-age=300' }
+      // no-cache: old and new module files must never mix after a deploy (files are small).
+      const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'no-cache' }
       if (s.file === 'index.html') headers['Content-Security-Policy'] = CSP
       return send(res, 200, body, headers)
     }

@@ -90,6 +90,9 @@ test('static files and security headers', async () => {
   assert.equal(r.headers['x-content-type-options'], 'nosniff')
   const js = await req('GET', '/gte-dashboard/app.js')
   assert.match(String(js.headers['content-type']), /text\/javascript/)
+  // Old and new module files must never mix after a deploy.
+  assert.equal(r.headers['cache-control'], 'no-cache')
+  assert.equal(js.headers['cache-control'], 'no-cache')
 })
 
 test('base path with and without prefix', async () => {

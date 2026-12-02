@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows } from '../public/logic.js'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from '../public/logic.js'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -87,4 +87,11 @@ test('latestOnly: an older answer that arrives late is ignored', () => {
   const second = l.next() // user switched to locale B
   assert.equal(l.isCurrent(second), true)
   assert.equal(l.isCurrent(first), false, 'A arrives after B was requested: drop it')
+})
+
+test('unknownNote: rows without data are never reported as "nothing to do"', () => {
+  const rows = [r({ path: 'a' }), r({ path: 'b', state: 'loading' }), r({ path: 'c', state: 'error', error: 'HTTP 429' }), r({ path: 'd', state: 'no-set' })]
+  assert.equal(unknownNote(rows), '2 projects have no data yet; they may also need work.')
+  assert.equal(unknownNote([r({ path: 'b', state: 'loading' })]), '1 project has no data yet; it may also need work.')
+  assert.equal(unknownNote([r({ path: 'a' }), r({ path: 'd', state: 'no-set' })]), null)
 })
