@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -62,6 +62,19 @@ test('localeFromSearch', () => {
   assert.equal(localeFromSearch('?locale=de%2Fformal'), 'de/formal')
   assert.equal(localeFromSearch('?locale=tr&tab=review'), 'tr')
   assert.equal(localeFromSearch(''), null)
+})
+
+test('startLocale: the URL wins, else the stored locale', () => {
+  assert.equal(startLocale('?locale=tr', 'de/formal'), 'tr')
+  assert.equal(startLocale('', 'de/formal'), 'de/formal')
+  assert.equal(startLocale('?view=core', 'pt-br'), 'pt-br')
+  assert.equal(startLocale('', null), null)
+})
+
+test('startLocale ignores a stored value that is not a locale slug', () => {
+  assert.equal(startLocale('', ''), null)
+  assert.equal(startLocale('', '<script>'), null)
+  assert.equal(startLocale('', 'x'.repeat(50)), null)
 })
 
 test('branchOf', () => {

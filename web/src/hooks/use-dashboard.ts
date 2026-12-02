@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { latestOnly, localeFromSearch, viewDue, type Tab } from '@/lib/logic'
+import { latestOnly, startLocale, viewDue, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -13,6 +13,14 @@ const PANEL_POLL_MS = 3_000
 const VIEW_EVERY_MS = 900_000
 const INTERACTIONS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'] as const
 
+/** The last locale this browser used. Storage can be off (private mode), so every access may fail. */
+const LOCALE_KEY = 'gte-dashboard:locale'
+const storedLocale = {
+  get(): string | null { try { return localStorage.getItem(LOCALE_KEY) } catch { return null } },
+  set(v: string): void { try { localStorage.setItem(LOCALE_KEY, v) } catch { /* not kept */ } },
+  clear(v: string): void { try { if (localStorage.getItem(LOCALE_KEY) === v) localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to clear */ } },
+}
+
 export type UiState = { locale: string | null; view: View; tab: Tab; branches: 'latest' | 'all'; order: Order }
 
 function readUrl(): UiState {
@@ -20,7 +28,7 @@ function readUrl(): UiState {
   const view = p.get('view') as View
   const tab = p.get('tab') as Tab
   return {
-    locale: localeFromSearch(location.search),
+    locale: startLocale(location.search, storedLocale.get()),
     view: VIEWS.includes(view) ? view : 'overview',
     tab: TABS.includes(tab) ? tab : 'work',
     branches: p.get('branches') === 'all' ? 'all' : 'latest',
@@ -63,6 +71,11 @@ export function useDashboard() {
   const autoRefresh = useRef(false)
   localeRef.current = ui.locale
 
+  // Opened without ?locale= but with a stored locale: show it in the URL too.
+  useEffect(() => { writeUrl(ui) }, [])
+
+  useEffect(() => { if (ui.locale) storedLocale.set(ui.locale) }, [ui.locale])
+
   const update = useCallback((patch: Partial<UiState>) => {
     setUi((prev) => {
       const next = { ...prev, ...patch }
@@ -89,6 +102,7 @@ export function useDashboard() {
       const r = await api.status(key)
       if (!statusReq.current.isCurrent(token)) return
       if (r.status === 404) {
+        storedLocale.clear(key)
         setStatus(null)
         setError(`No translation sets found for locale "${key}". Choose a locale from the list.`)
         return

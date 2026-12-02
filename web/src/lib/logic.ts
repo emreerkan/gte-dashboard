@@ -80,6 +80,13 @@ export function localeFromSearch(search: string): string | null {
   return v ? v : null
 }
 
+const LOCALE_SLUG = /^[a-z0-9-]{1,30}(\/[a-z0-9-]{1,30})?$/i
+
+/** The locale to open with: the one in the URL, else the last one this browser used. */
+export function startLocale(search: string, stored: string | null): string | null {
+  return localeFromSearch(search) ?? (stored && LOCALE_SLUG.test(stored) ? stored : null)
+}
+
 /** 'wp/7.1.x/admin' -> '7.1.x'; null for wp/dev and non-core paths. */
 export function branchOf(path: string): string | null {
   const m = /^wp\/(\d+\.\d+\.x)(\/|$)/.exec(path)
