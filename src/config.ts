@@ -14,7 +14,8 @@ export const API_BASE = 'https://translate.wordpress.org/api/projects/'
 export const SITE_BASE = 'https://translate.wordpress.org/projects/'
 
 /** Politeness budget towards translate.wordpress.org. */
-export const GAP_MS = 3000
+/** Default and minimum gap. From a datacenter IP, 3 s gave a 429 at request 8; 10 s ran 156 without one. */
+export const GAP_MS = 10_000
 export const TIMEOUT_MS = 15_000
 export const BACKOFF_MS = [10_000, 30_000, 90_000]
 export const ATTEMPTS = 4

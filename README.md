@@ -33,7 +33,7 @@ default view (no release branch, or one of the latest three) if it is older than
 and the old release branches if they are older than 24 hours (their originals do not
 change and their translations rarely do). A per-row button refreshes one project if it is
 older than 2 minutes. The default view goes first. The server refreshes in the background
-through one serial queue: one request at a time, at least 3 s apart (`GAP_MS`), with a
+through one serial queue: one request at a time, at least 10 s apart (`GAP_MS`), with a
 cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
 data for everyone. The page shows the progress and an estimate of the time left, and marks
 core data older than 15 minutes as "Old".
@@ -103,7 +103,7 @@ Environment:
 | `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it; also the contact in the User-Agent |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
-| `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
+| `GAP_MS` | `10000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 
 ## Projects
 

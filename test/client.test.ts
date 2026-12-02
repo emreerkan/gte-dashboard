@@ -45,13 +45,13 @@ test('sends the User-Agent of the instance', async () => {
   assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+example.org/gte)')
 })
 
-test('keeps 3 s between end and next start, never concurrent', async () => {
+test('keeps 10 s between end and next start, never concurrent', async () => {
   const h = harness([ok(), ok(), ok()])
   await Promise.all([h.client.get('u1'), h.client.get('u2'), h.client.get('u3')])
   assert.equal(h.maxInFlight(), 1)
-  // first ends at 100, second starts at >= 3100; second ends at 3200, third starts at >= 6200
-  assert.ok(h.calls[1].start >= 3100, `second started at ${h.calls[1].start}`)
-  assert.ok(h.calls[2].start >= 6200, `third started at ${h.calls[2].start}`)
+  // first ends at 100, second starts at >= 10100; second ends at 10200, third starts at >= 20200
+  assert.ok(h.calls[1].start >= 10_100, `second started at ${h.calls[1].start}`)
+  assert.ok(h.calls[2].start >= 20_200, `third started at ${h.calls[2].start}`)
 })
 
 test('retries 5xx with 10/30/90 s then gives up', async () => {
@@ -132,8 +132,8 @@ test('the gap also holds across a restart: lastRequestAt from saved state; each 
   const sleeps: number[] = []
   const ends: number[] = []
   const fetch = (async () => { t += 100; return ok() }) as unknown as typeof globalThis.fetch
-  const client = createClient({ fetch, sleep: async (ms) => { sleeps.push(ms); t += ms }, now: () => t }, { lastRequestAt: 48_000, onRequestEnd: (at) => ends.push(at) })
+  const client = createClient({ fetch, sleep: async (ms) => { sleeps.push(ms); t += ms }, now: () => t }, { lastRequestAt: 42_000, onRequestEnd: (at) => ends.push(at) })
   await client.get('https://example.test/a/')
-  assert.deepEqual(sleeps, [1000], 'GAP_MS 3000 counted from the request before the restart')
-  assert.deepEqual(ends, [51_100])
+  assert.deepEqual(sleeps, [2000], 'GAP_MS 10000 counted from the request before the restart')
+  assert.deepEqual(ends, [52_100])
 })
