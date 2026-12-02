@@ -75,10 +75,7 @@ refreshes only that panel (not again within 2 minutes). Their sources are the
 Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they
 share the pause with the project refresh, and at most 120 of these requests per
 host per hour are sent. A page whose markup changed shows "source changed" and
-keeps the old data. Design:
-[`docs/superpowers/specs/2026-12-02-locale-extras.md`](docs/superpowers/specs/2026-12-02-locale-extras.md).
-
-Background and measurements: [`SPIKE.md`](SPIKE.md).
+keeps the old data.
 
 ## Run
 
@@ -124,7 +121,6 @@ wrong.
 
 ## Deploy
 
-A Node process behind a reverse proxy. See [`deploy/`](deploy/) for an example
-systemd unit and proxy configs. Run `npm run build`, then copy the repository
-without `data/`, `node_modules/` and `web/` (the server needs `dist/`, `src/` and
-`projects.yaml`) to the server, create the service user, enable the unit.
+A single Node process: run `npm run build`, then `npm start`. The server needs
+`dist/`, `src/` and `projects.yaml`; keep `DATA_DIR` on persistent storage. Put it
+behind any reverse proxy and set `BASE_PATH` and `PUBLIC_URL` to match.
