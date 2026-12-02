@@ -41,8 +41,8 @@ export default function App() {
               <AlertDescription>
                 <p>
                   translate.wordpress.org limited the requests of this dashboard. We respect its limits, so we stopped every request to
-                  it, refresh buttons and the nightly update included. We are asking the WordPress.org systems team how this tool can
-                  fetch the data in a way they accept.
+                  it, refresh buttons and the nightly update included. We are reaching out to WordPress.org to find a way to get the
+                  data that works for them.
                 </p>
                 <p>Until then you see the last saved data. The update times show how old it is. Thank you for your patience.</p>
               </AlertDescription>
