@@ -1,9 +1,11 @@
-import { PAUSE_MS } from './config.ts'
+import { PAUSE_STEPS_MS } from './config.ts'
 
 const HOUR = 3_600_000
+const DAY = 24 * HOUR
 
 /** What a gate keeps across restarts. */
-export type GateState = { pausedUntil: number | null; lastRequestAt: number | null; spent: number[] }
+/** `strikes` is missing in state saved before the stepped pause. */
+export type GateState = { pausedUntil: number | null; lastRequestAt: number | null; spent: number[]; strikes?: number[] }
 
 export type GateOptions = {
   name: string
@@ -20,7 +22,9 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 /**
  * State for one upstream host, shared by every queue that talks to it:
  * - the pause: after a block (429, 403, …), 5xx after retries or a network failure, nothing
- *   is sent to the host for max(PAUSE_MS, Retry-After);
+ *   is sent to the host for max(step, Retry-After). The step grows with each pause in the
+ *   last 24 h (PAUSE_STEPS_MS: 15, 30, 60, then 120 min), so a host that keeps limiting us
+ *   gets longer and longer breaks; a quiet day starts again at the first step;
  * - the time of the last request, so the client's gap also holds across a restart;
  * - the extras budget (request times in the last hour).
  * All three survive a restart through `saved` / `save`, so a deploy never resets a wait.
@@ -32,20 +36,26 @@ export function createGate(o: GateOptions) {
   let until: number | null = isNum(saved?.pausedUntil) ? saved.pausedUntil : null
   let last: number | null = isNum(saved?.lastRequestAt) ? saved.lastRequestAt : null
   let spent: number[] = Array.isArray(saved?.spent) ? saved.spent.filter(isNum).sort((a, b) => a - b) : []
+  /** Start times of the pauses in the last 24 h. */
+  let strikes: number[] = Array.isArray(saved?.strikes) ? saved.strikes.filter(isNum).sort((a, b) => a - b) : []
   const prune = () => {
     while (spent.length > 0 && spent[0] <= now() - HOUR) spent.shift()
+    while (strikes.length > 0 && strikes[0] <= now() - DAY) strikes.shift()
   }
   const state = (): GateState => {
     prune()
-    return { pausedUntil: until, lastRequestAt: last, spent: spent.slice() }
+    return { pausedUntil: until, lastRequestAt: last, spent: spent.slice(), strikes: strikes.slice() }
   }
   const save = (urgent: boolean) => o.save?.(state(), urgent)
   return {
     paused: (): boolean => until !== null && now() < until,
     pausedUntil: (): number | null => (until !== null && now() < until ? until : null),
     pause(retryAfterMs?: number): void {
-      until = now() + Math.max(PAUSE_MS, retryAfterMs ?? 0)
-      log(`${o.name}: paused until ${new Date(until).toISOString()}`)
+      prune()
+      const step = PAUSE_STEPS_MS[Math.min(strikes.length, PAUSE_STEPS_MS.length - 1)]
+      strikes.push(now())
+      until = now() + Math.max(step, retryAfterMs ?? 0)
+      log(`${o.name}: paused until ${new Date(until).toISOString()} (pause ${strikes.length} in 24 h)`)
       save(true)
     },
     lastRequestAt: (): number | null => last,

@@ -53,10 +53,14 @@ to ~30 minutes old. Crawlers that only load the page never cause upstream reques
 
 Upstream politeness: User-Agent `gte-dashboard (+<PUBLIC_URL without https://>)`, or
 `gte-dashboard (+github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
-is not retried: all requests pause for 15 minutes. translate.wordpress.org sends no
-`Retry-After` with its 429s (every one logged so far), so the 15 minutes always apply; if
-a `Retry-After` longer than that ever comes, it is honoured. 401/403/407/451 and a non-JSON answer pause the same way. A restart (a deploy) keeps the
-pause, the gap after the last request and the hourly budget, and continues an unfinished
+is not retried: all requests pause. The pause grows with each pause in the last 24 hours:
+15, 30, 60, then 120 minutes; after a day without one it starts at 15 minutes again. The
+limit of translate.wordpress.org gets stricter after repeated 429s, so a fixed short pause
+would only lead to the next one. translate.wordpress.org sends no `Retry-After` with its
+429s (every one logged so far); if a longer one ever comes, it is honoured.
+401/403/407/451, 5xx after retries and a non-JSON answer pause the same way. A restart
+(a deploy) keeps the pause, the pause count, the gap after the last request and the
+hourly budget, and continues an unfinished
 refresh run unless the host is paused. 5xx is retried
 after 10/30/90 s, then pauses. The request rate has a fixed ceiling
 (60 s / `GAP_MS` per minute while a run is active), whatever the traffic.
@@ -79,7 +83,7 @@ host per hour are sent. All presses, from every person and locale, go into one s
 queue per host (in press order, each panel at most once); over the hourly budget the
 queue waits for room instead of dropping work, and the page shows the requests ahead
 and an estimate. A pause (429, block) still empties the queue. Each 429 logs how many
-pages and API calls were sent in the 5 and 15 minutes before it. A page whose markup
+pages and API calls were sent in the 5, 15 and 60 minutes before it. A page whose markup
 changed shows "source changed" and keeps the old data.
 
 ## Run

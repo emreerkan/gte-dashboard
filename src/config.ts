@@ -30,6 +30,8 @@ export const OLD_BRANCH_MAX_AGE_MS = 86_400_000
 export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
+/** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
+export const PAUSE_STEPS_MS = [PAUSE_MS, 2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
 export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
