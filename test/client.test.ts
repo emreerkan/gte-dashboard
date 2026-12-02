@@ -5,7 +5,7 @@ import { createClient } from '../src/client.ts'
 type Call = { url: string; headers: Record<string, string>; start: number }
 
 /** Fake clock, sleep and fetch. `responses` is consumed in order; a string means "throw". */
-function harness(responses: (Response | string)[]) {
+function harness(responses: (Response | string)[], userAgent?: string) {
   let t = 0
   const sleeps: number[] = []
   const calls: Call[] = []
@@ -24,7 +24,7 @@ function harness(responses: (Response | string)[]) {
     return r
   }) as unknown as typeof globalThis.fetch
   const sleep = async (ms: number) => { sleeps.push(ms); t += ms }
-  const client = createClient({ fetch, sleep, now: () => t })
+  const client = createClient({ fetch, sleep, now: () => t }, { userAgent })
   return { client, sleeps, calls, maxInFlight: () => maxInFlight }
 }
 
@@ -35,8 +35,14 @@ test('sends the User-Agent and no Origin', async () => {
   const h = harness([ok()])
   const r = await h.client.get('https://example.test/a/')
   assert.equal(r.ok, true)
-  assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+ada.tools/gte-dashboard)')
+  assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', 'default: the project page')
   assert.equal('origin' in h.calls[0].headers, false)
+})
+
+test('sends the User-Agent of the instance', async () => {
+  const h = harness([ok()], 'gte-dashboard (+example.org/gte)')
+  await h.client.get('https://example.test/a/')
+  assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+example.org/gte)')
 })
 
 test('keeps 3 s between end and next start, never concurrent', async () => {

@@ -51,7 +51,8 @@ With `AUTO_REFRESH=1`, old core data also refreshes when a person interacts with
 branches: 24 hours), read through the upstream edge cache (15 minutes), so data can be up
 to ~30 minutes old. Crawlers that only load the page never cause upstream requests.
 
-Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`. A 429
+Upstream politeness: User-Agent `gte-dashboard (+<PUBLIC_URL without https://>)`, or
+`gte-dashboard (+github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
 is not retried: all requests pause for 15 minutes. translate.wordpress.org sends no
 `Retry-After` with its 429s (every one logged so far), so the 15 minutes always apply; if
 a `Retry-After` longer than that ever comes, it is honoured. 401/403/407/451 and a non-JSON answer pause the same way. A restart (a deploy) keeps the
@@ -99,7 +100,7 @@ Environment:
 | `HOST` | `127.0.0.1` | |
 | `AUTO_REFRESH` | off | `1`: old core data also refreshes when a person uses the page |
 | `NIGHTLY_UTC` | `23:18` | night run time (UTC, `HH:MM`); `off` turns it off |
-| `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it |
+| `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it; also the contact in the User-Agent |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |

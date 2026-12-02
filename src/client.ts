@@ -36,11 +36,13 @@ export type ClientOptions = {
   lastRequestAt?: number | null
   /** Called with the end time of every request (to save it). */
   onRequestEnd?: (at: number) => void
+  userAgent?: string
 }
 
 export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): Client {
   const gapMs = Math.max(GAP_MS, opts.gapMs ?? GAP_MS)
   const name = opts.name ?? 'translate.wordpress.org'
+  const ua = opts.userAgent ?? USER_AGENT
   const doFetch = deps.fetch ?? ((input: string, init?: RequestInit) => globalThis.fetch(input, init))
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const now = deps.now ?? Date.now
@@ -64,7 +66,7 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       if (wait > 0) await sleep(wait)
       let retryAfter: number | undefined
       try {
-        const res = await doFetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) })
+        const res = await doFetch(url, { headers: { 'User-Agent': ua }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) })
         networkFailures = 0
         const body = await res.text()
         ended()

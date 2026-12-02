@@ -29,7 +29,7 @@ function host(name: string, gapMs?: number) {
       if (urgent) void state.flush()
     },
   })
-  const client = createClient({}, { name, gapMs, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
+  const client = createClient({}, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
   return { get: client.get, gate }
 }
 // One gate per host: a 429 on translate.wordpress.org stops the project refresh and the extras.

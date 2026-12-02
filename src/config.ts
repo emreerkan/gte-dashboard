@@ -1,7 +1,15 @@
 import { parseUtcTime, type UtcTime } from './nightly.ts'
 
-/** Upstream identity. Never send an Origin header: the API varies its edge cache on it. */
-export const USER_AGENT = 'gte-dashboard (+ada.tools/gte-dashboard)'
+/**
+ * Upstream identity: who runs this instance, for the wordpress.org admins. The public address
+ * (PUBLIC_URL, without the scheme), else the project page. Never send an Origin header: the
+ * API varies its edge cache on it.
+ */
+export function userAgent(publicUrl: string | null): string {
+  const where = publicUrl ? publicUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '') : 'github.com/emreerkan/gte-dashboard'
+  return `gte-dashboard (+${where})`
+}
+export const USER_AGENT = userAgent(null)
 export const API_BASE = 'https://translate.wordpress.org/api/projects/'
 export const SITE_BASE = 'https://translate.wordpress.org/projects/'
 
@@ -22,8 +30,10 @@ export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null; publicUrl: string | null } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
+  // The public address (e.g. https://example.org/gte-dashboard): share preview image, User-Agent.
+  const publicUrl = /^https?:\/\/[^\s"'<>]+$/.test(e.PUBLIC_URL ?? '') ? e.PUBLIC_URL! : null
   return {
     port: Number(e.PORT ?? 3030),
     host: e.HOST ?? '127.0.0.1',
@@ -35,7 +45,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     autoRefresh: e.AUTO_REFRESH === '1',
     // Night run time in UTC (HH:MM); `off` turns it off.
     nightly: parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
-    // The public address (e.g. https://example.org/gte-dashboard), for the share preview image.
-    publicUrl: /^https?:\/\/[^\s"'<>]+$/.test(e.PUBLIC_URL ?? '') ? e.PUBLIC_URL! : null,
+    publicUrl,
+    userAgent: userAgent(publicUrl),
   }
 }

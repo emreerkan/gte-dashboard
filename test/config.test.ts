@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { env } from '../src/config.ts'
+import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 3000, autoRefresh: false, nightly: { h: 23, m: 18 }, publicUrl: null })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 3000, autoRefresh: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)' })
 })
 
 test('GAP_MS can slow the pace but never go below 3 s', () => {
@@ -25,4 +25,11 @@ test('NIGHTLY_UTC sets the night run time; off or a bad value turns it off', () 
 test('PUBLIC_URL must be an http(s) URL', () => {
   assert.equal(env({ PUBLIC_URL: 'https://example.org/gte-dashboard' }).publicUrl, 'https://example.org/gte-dashboard')
   for (const v of ['', 'example.org', 'javascript:alert(1)', 'https://a b', 'https://x.org/"><script>']) assert.equal(env({ PUBLIC_URL: v }).publicUrl, null, v)
+})
+
+test('userAgent: the public address without the scheme, else the project page', () => {
+  assert.equal(userAgent('https://ada.tools/gte-dashboard'), 'gte-dashboard (+ada.tools/gte-dashboard)', 'the current live value stays the same')
+  assert.equal(userAgent('http://example.org/x/'), 'gte-dashboard (+example.org/x)')
+  assert.equal(userAgent(null), 'gte-dashboard (+github.com/emreerkan/gte-dashboard)')
+  assert.equal(env({ PUBLIC_URL: 'https://example.org/gte' }).userAgent, 'gte-dashboard (+example.org/gte)')
 })
