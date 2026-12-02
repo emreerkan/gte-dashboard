@@ -48,6 +48,7 @@ Environment:
 | `HOST` | `127.0.0.1` | |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
+| `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 
 ## Projects
 

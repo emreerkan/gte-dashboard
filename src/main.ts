@@ -11,12 +11,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const cfg = env()
 const projects = loadProjects(join(root, 'projects.yaml'))
 const store = createStore(join(cfg.dataDir, 'store.json'))
-const client = createClient()
+const client = createClient({}, { gapMs: cfg.gapMs })
 const refresher = createRefresher({ get: client.get, store, projects: () => projects })
 const server = createServer({ basePath: cfg.basePath, publicDir: join(root, 'public'), projects: () => projects, store, refresher })
 
 server.listen(cfg.port, cfg.host, () => {
-  console.log(`gte-dashboard: ${projects.length} projects, ${store.all().size} cached; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`)
+  console.log(`gte-dashboard: ${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`)
 })
 
 async function shutdown(signal: string): Promise<void> {

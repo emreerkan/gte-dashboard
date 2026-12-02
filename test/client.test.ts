@@ -110,3 +110,13 @@ test('breaker resets after it is reported, so a later call can try again', async
   assert.equal(h.calls.length, 6)
   assert.equal(r3.ok, true)
 })
+
+test('gapMs option slows the pace', async () => {
+  let t = 0
+  const starts: number[] = []
+  const fetch = (async () => { starts.push(t); t += 100; return new Response('{}', { status: 200 }) }) as unknown as typeof globalThis.fetch
+  const client = createClient({ fetch, sleep: async (ms) => { t += ms }, now: () => t }, { gapMs: 10_000 })
+  await client.get('a')
+  await client.get('b')
+  assert.ok(starts[1] >= 10_100, `second start ${starts[1]}`)
+})
