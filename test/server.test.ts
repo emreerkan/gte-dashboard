@@ -11,7 +11,9 @@ import { parseAnswer } from '../src/sets.ts'
 import type { Refresher } from '../src/refresher.ts'
 
 const publicDir = mkdtempSync(join(tmpdir(), 'gte-public-'))
-for (const f of ['index.html', 'app.js', 'logic.js', 'style.css']) writeFileSync(join(publicDir, f), `/* ${f} */`)
+for (const f of ['logic.js', 'style.css']) writeFileSync(join(publicDir, f), `/* ${f} */`)
+writeFileSync(join(publicDir, 'index.html'), '<link href="style.css?v=__V__"><script src="app.js?v=__V__"></script>')
+writeFileSync(join(publicDir, 'app.js'), "import './logic.js?v=__V__'")
 const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-srv-')), 'store.json'))
 store.saveOk('wp/dev', parseAnswer(readFileSync('test/fixtures/wp-dev.json', 'utf8')), Date.now())
 
@@ -84,7 +86,8 @@ test('static route rejects traversal', async () => {
 test('static files and security headers', async () => {
   const r = await req('GET', '/gte-dashboard/')
   assert.equal(r.status, 200)
-  assert.equal(r.body, '/* index.html */')
+  // Asset URLs carry a content hash, so a CDN that overrides cache headers cannot serve old files.
+  assert.match(r.body, /^<link href="style\.css\?v=[0-9a-f]{10}"><script src="app\.js\?v=[0-9a-f]{10}"><\/script>$/)
   assert.match(String(r.headers['content-type']), /text\/html/)
   assert.match(String(r.headers['content-security-policy']), /default-src 'self'/)
   assert.equal(r.headers['x-content-type-options'], 'nosniff')
@@ -112,4 +115,11 @@ test('HEAD works on static files and locales', async () => {
     assert.equal(r.status, 200, p)
     assert.equal(r.body, '', p)
   }
+})
+
+test('app.js imports logic.js with the same version as index.html', async () => {
+  const html = (await req('GET', '/gte-dashboard/')).body
+  const js = (await req('GET', '/gte-dashboard/app.js?v=x')).body
+  const v = /v=([0-9a-f]{10})/.exec(html)![1]
+  assert.equal(js, `import './logic.js?v=${v}'`)
 })

@@ -1,5 +1,6 @@
 import http from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Project } from './projects.ts'
 import type { Refresher } from './refresher.ts'
@@ -37,8 +38,23 @@ const json = (res: http.ServerResponse, status: number, body: unknown) =>
   send(res, status, JSON.stringify(body), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
 const notFound = (res: http.ServerResponse) => json(res, 404, { error: 'not found' })
 
+/**
+ * Reads the static files once and replaces `__V__` with a hash of their
+ * contents, so asset URLs change with every deploy. A CDN that overrides
+ * the cache headers then still cannot serve an old file for a new page.
+ */
+function loadStatic(publicDir: string): Map<string, Buffer> {
+  const files = [...new Set(Object.values(STATIC).map((s) => s.file))]
+  const raw = new Map(files.map((f) => [f, readFileSync(join(publicDir, f), 'utf8')]))
+  const hash = createHash('sha1')
+  for (const f of files) hash.update(raw.get(f)!)
+  const v = hash.digest('hex').slice(0, 10)
+  return new Map(files.map((f) => [f, Buffer.from(raw.get(f)!.replaceAll('__V__', v))]))
+}
+
 export function createServer(d: ServerDeps): http.Server {
   const now = d.now ?? Date.now
+  const files = loadStatic(d.publicDir)
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const raw = req.url ?? '/'
@@ -73,7 +89,7 @@ export function createServer(d: ServerDeps): http.Server {
     }
     const s = STATIC[path]
     if (read && s) {
-      const body = await readFile(join(d.publicDir, s.file))
+      const body = files.get(s.file)!
       // no-cache: old and new module files must never mix after a deploy (files are small).
       const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'no-cache' }
       if (s.file === 'index.html') headers['Content-Security-Policy'] = CSP

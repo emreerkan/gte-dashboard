@@ -1,4 +1,4 @@
-import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from './logic.js'
+import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from './logic.js?v=__V__'
 
 const POLL_MS = 10_000
 const MIN_AGE_MS = 120_000
