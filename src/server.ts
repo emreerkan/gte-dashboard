@@ -30,6 +30,7 @@ const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
 
 function send(res: http.ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
   res.writeHead(status, { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers })
+  // http.ServerResponse drops the body for HEAD requests by itself.
   res.end(body)
 }
 const json = (res: http.ServerResponse, status: number, body: unknown) =>
@@ -50,7 +51,8 @@ export function createServer(d: ServerDeps): http.Server {
     }
     if (d.basePath && path.startsWith(`${d.basePath}/`)) path = path.slice(d.basePath.length)
 
-    if (req.method === 'GET' && path === '/api/locales') {
+    const read = req.method === 'GET' || req.method === 'HEAD'
+    if (read && path === '/api/locales') {
       return json(res, 200, listLocales(d.projects(), d.store))
     }
     if (req.method === 'GET' && path === '/api/status') {
@@ -70,7 +72,7 @@ export function createServer(d: ServerDeps): http.Server {
       return json(res, 202, { queued: d.refresher.refreshOne(p) })
     }
     const s = STATIC[path]
-    if (req.method === 'GET' && s) {
+    if (read && s) {
       const body = await readFile(join(d.publicDir, s.file))
       const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'public, max-age=300' }
       if (s.file === 'index.html') headers['Content-Security-Policy'] = CSP

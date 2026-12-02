@@ -102,3 +102,11 @@ test('base path with and without prefix', async () => {
   assert.equal(c.status, 301)
   assert.equal(c.headers.location, '/gte-dashboard/?locale=tr')
 })
+
+test('HEAD works on static files and locales', async () => {
+  for (const p of ['/gte-dashboard/', '/gte-dashboard/app.js', '/gte-dashboard/api/locales']) {
+    const r = await req('HEAD', p)
+    assert.equal(r.status, 200, p)
+    assert.equal(r.body, '', p)
+  }
+})

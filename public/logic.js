@@ -92,3 +92,12 @@ export function applyBranchFilter(rows, mode, latest) {
     return b === null || latest.includes(b)
   })
 }
+
+/** Tags requests so a late answer to an older request can be dropped. */
+export function latestOnly() {
+  let seq = 0
+  return {
+    next: () => ++seq,
+    isCurrent: (token) => token === seq,
+  }
+}

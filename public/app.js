@@ -1,4 +1,4 @@
-import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, localeFromSearch, sortRows } from './logic.js'
+import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows } from './logic.js'
 
 const POLL_MS = 10_000
 const MIN_AGE_MS = 120_000
@@ -15,6 +15,13 @@ const ui = {
   status: null,
   skew: 0, // server clock - client clock
   timer: null,
+  requests: latestOnly(),
+}
+
+/** One pending status reload at most. */
+function reloadIn(ms) {
+  clearTimeout(ui.timer)
+  ui.timer = setTimeout(loadStatus, ms)
 }
 
 function icon(id, size = 16) {
@@ -59,8 +66,13 @@ function syncUrl() {
 }
 
 async function loadLocales() {
-  const res = await fetch('api/locales')
-  const list = res.ok ? await res.json() : []
+  let list = []
+  try {
+    const res = await fetch('api/locales')
+    if (res.ok) list = await res.json()
+  } catch {
+    notice('The dashboard server does not answer. Try again later.')
+  }
   const sel = $('locale')
   sel.replaceChildren(el('option', { value: '', text: list.length ? 'Choose a locale…' : 'Loading locales…' }))
   for (const l of list) {
@@ -74,14 +86,20 @@ async function loadLocales() {
 async function loadStatus() {
   clearTimeout(ui.timer)
   if (!ui.locale) return
+  const token = ui.requests.next()
   let res
+  let body = null
   try {
     res = await fetch(`api/status?locale=${encodeURIComponent(ui.locale)}`)
+    if (res.ok) body = await res.json()
   } catch {
+    if (!ui.requests.isCurrent(token)) return
     notice('The dashboard server does not answer. Try again later.')
-    ui.timer = setTimeout(loadStatus, POLL_MS * 3)
+    reloadIn(POLL_MS * 3)
     return
   }
+  // The user changed locale (or another reload started) while this one was in flight.
+  if (!ui.requests.isCurrent(token)) return
   if (res.status === 404) {
     ui.status = null
     $('view').hidden = true
@@ -91,12 +109,12 @@ async function loadStatus() {
   }
   if (!res.ok) {
     notice(`The dashboard server answered HTTP ${res.status}.`)
-    ui.timer = setTimeout(loadStatus, POLL_MS * 3)
+    reloadIn(POLL_MS * 3)
     return
   }
-  ui.status = await res.json()
+  ui.status = body
   ui.skew = ui.status.now - Date.now()
-  if (ui.status.refreshing) ui.timer = setTimeout(loadStatus, POLL_MS)
+  if (ui.status.refreshing) reloadIn(POLL_MS)
   // First run on an empty server: the locale list fills while rows arrive.
   if ($('locale').options.length <= 1) await loadLocales()
   render()
@@ -182,7 +200,7 @@ function renderRow(r, now, paused) {
   btn.addEventListener('click', async () => {
     btn.disabled = true
     await fetch(`api/refresh?path=${encodeURIComponent(r.path)}`, { method: 'POST' })
-    ui.timer = setTimeout(loadStatus, 4000)
+    reloadIn(4000)
   })
   tr.append(el('td', {}, btn))
   return tr
@@ -215,14 +233,12 @@ function wire() {
   $('refresh-all').addEventListener('click', async () => {
     $('refresh-all').disabled = true
     await fetch('api/refresh', { method: 'POST' })
-    ui.timer = setTimeout(loadStatus, 1000)
+    reloadIn(1000)
   })
   // Keep the age column current between polls.
   setInterval(() => { if (ui.status) render() }, 30_000)
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStatus() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadIn(0) })
 }
 
 wire()
-await loadLocales()
-render()
-loadStatus()
+loadLocales().then(() => { render(); loadStatus() })

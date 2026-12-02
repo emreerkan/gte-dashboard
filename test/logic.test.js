@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, localeFromSearch, sortRows } from '../public/logic.js'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows } from '../public/logic.js'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -79,4 +79,12 @@ test('applyBranchFilter', () => {
   const rows = ['wp/7.1.x/admin', 'wp/dev', 'meta/forums', 'wp/6.9.x'].map((path) => r({ path }))
   assert.deepEqual(applyBranchFilter(rows, 'latest', ['7.1.x']).map((x) => x.path), ['wp/7.1.x/admin', 'wp/dev', 'meta/forums'])
   assert.equal(applyBranchFilter(rows, 'all', ['7.1.x']).length, 4)
+})
+
+test('latestOnly: an older answer that arrives late is ignored', () => {
+  const l = latestOnly()
+  const first = l.next() // request for locale A
+  const second = l.next() // user switched to locale B
+  assert.equal(l.isCurrent(second), true)
+  assert.equal(l.isCurrent(first), false, 'A arrives after B was requested: drop it')
 })
