@@ -233,3 +233,13 @@ test('a button press upgrades a path a page view already queued', async () => {
   assert.deepEqual(h.fetched(), ['c', 'a', 'b'])
   assert.ok(h.urls.every((u) => /\?_=\d+$/.test(u)), h.urls.join(' '))
 })
+
+test('the default view (no branch, or the latest 3 branches) is refreshed first, each group stalest first', async () => {
+  const paths = ['wp/4.7.x', 'wp/4.7.x/admin', 'wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/7.1.x/cc', 'wp/dev', 'meta/forums']
+  const h = setup(paths)
+  // Old branches are the stalest, so plain stalest-first would fetch them first.
+  paths.forEach((p, i) => h.store.saveOk(p, [], T0 - (100 - i) * MIN))
+  h.r.onPageView()
+  await h.r.idle()
+  assert.deepEqual(h.fetched(), ['wp/6.9.x', 'wp/7.0.x', 'wp/7.1.x/cc', 'wp/dev', 'meta/forums', 'wp/4.7.x', 'wp/4.7.x/admin', 'wp/6.8.x'])
+})

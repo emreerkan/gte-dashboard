@@ -1,7 +1,7 @@
 import { API_BASE, MAX_AGE_MS, MIN_AGE_MS } from './config.ts'
 import type { HttpResult } from './client.ts'
 import { createGate, mustPause, type Gate } from './gate.ts'
-import type { Project } from './projects.ts'
+import { defaultView, type Project } from './projects.ts'
 import { parseAnswer } from './sets.ts'
 import type { Store } from './store.ts'
 
@@ -47,9 +47,11 @@ export function createRefresher(o: RefresherOptions) {
     if (paused()) return
     const old = o.projects().map((p) => p.path).filter((p) => olderThan(p, minAgeMs))
     if (bypassCache) for (const p of old) if (p !== current) bust.add(p)
+    // The default view first (what most visitors see), then the old branches; each group stalest first.
+    const first = defaultView(o.projects().map((p) => p.path))
     const stale = old
       .filter((p) => !isQueued(p))
-      .sort((a, b) => (lastAttempt(a) ?? -Infinity) - (lastAttempt(b) ?? -Infinity))
+      .sort((a, b) => Number(first.has(b)) - Number(first.has(a)) || (lastAttempt(a) ?? -Infinity) - (lastAttempt(b) ?? -Infinity))
     if (stale.length === 0) return
     queue.push(...stale)
     start()

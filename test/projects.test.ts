@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { labelFor, parseProjects } from '../src/projects.ts'
+import { defaultView, labelFor, parseProjects } from '../src/projects.ts'
 
 const L = { 'wp-plugins/bp-classic': 'BP Classic', 'wp-themes/twentytwentyfive': 'Twenty Twenty-Five', 'meta/wordpress-org': 'WordPress.org' }
 
@@ -36,4 +36,9 @@ test('parseProjects rejects bad input', () => {
   assert.throws(() => parseProjects('projects:\n  - path: wp/dev\n  - path: wp/dev\n'), /duplicate/)
   assert.throws(() => parseProjects('projects:\n  - path: ../etc\n'), /line 2/)
   assert.throws(() => parseProjects('labels:\n  a: b\n'), /no projects/)
+})
+
+test('defaultView: paths without a branch, and paths of the latest 3 branches', () => {
+  const v = defaultView(['wp/dev', 'wp/4.7.x', 'wp/6.10.x/admin', 'wp/6.9.x', 'wp/7.0.x/cc', 'wp/6.8.x', 'meta/forums'])
+  assert.deepEqual([...v].sort(), ['meta/forums', 'wp/6.10.x/admin', 'wp/7.0.x/cc', 'wp/6.9.x', 'wp/dev'].sort())
 })

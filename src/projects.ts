@@ -73,3 +73,22 @@ export function loadProjects(file: string): Project[] {
   const { paths, labels } = parseProjects(readFileSync(file, 'utf8'))
   return paths.map((path) => ({ path, label: labelFor(path, labels) }))
 }
+
+const BRANCH = /^wp\/(\d+)\.(\d+)\.x(\/|$)/
+
+/**
+ * The paths the page shows by default: everything that is not a release branch, plus
+ * the latest 3 release branches (same rule as the page's "Latest 3" filter).
+ */
+export function defaultView(paths: string[], n = 3): Set<string> {
+  const branches = new Map<string, number>()
+  for (const p of paths) {
+    const m = BRANCH.exec(p)
+    if (m) branches.set(`${m[1]}.${m[2]}`, Number(m[1]) * 1000 + Number(m[2]))
+  }
+  const latest = new Set([...branches].sort((a, b) => b[1] - a[1]).slice(0, n).map(([b]) => b))
+  return new Set(paths.filter((p) => {
+    const m = BRANCH.exec(p)
+    return !m || latest.has(`${m[1]}.${m[2]}`)
+  }))
+}
