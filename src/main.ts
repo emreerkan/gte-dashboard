@@ -9,6 +9,7 @@ import { ACTIVE_WINDOW_MS, RUN_LIMIT_MS, activeLocales, createNightly, runNight 
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
 import { createServer } from './server.ts'
+import { settleStartup } from './startup.ts'
 import { createJsonMap, createStore } from './store.ts'
 import { listLocales } from './view.ts'
 
@@ -17,7 +18,6 @@ const cfg = env()
 const projects = loadProjects(join(root, 'projects.yaml'))
 const store = createStore(join(cfg.dataDir, 'store.json'))
 // Pauses, last request times, the extras budget and an unfinished refresh run survive a restart.
-type Pending = { paths: string[]; bust: string[] }
 const state = createJsonMap<unknown>(join(cfg.dataDir, 'state.json'), 'state')
 // Read-only mode: a second guard under the server's refusals. Any request that still gets
 // this far fails here and never reaches the network.
@@ -39,12 +39,12 @@ function host(name: string, gapMs?: number) {
 const translate = host('translate.wordpress.org', cfg.gapMs)
 const make = host('make.wordpress.org')
 const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs })
-const saved = state.data.get('refresh:pending') as Pending | undefined
-// Read-only mode keeps a saved run for later and does not start it.
-if (!cfg.readOnly && saved && Array.isArray(saved.paths) && Array.isArray(saved.bust)) refresher.resume(saved)
+// A read-only start drops the saved run and the night run time, so switching read-only off
+// later sends no burst of requests (see settleStartup).
+const saved = settleStartup({ get: (k) => state.data.get(k), set: (k, v) => state.set(k, v) }, cfg.readOnly)
+if (saved) refresher.resume(saved)
 const resumed = refresher.pending().paths.length
-// Used once: after a crash, an old saved run must not start again.
-if (!cfg.readOnly) state.set('refresh:pending', { paths: [], bust: [] })
+if (cfg.readOnly) void state.flush()
 const extrasMap = createJsonMap<ExtrasEntry>(join(cfg.dataDir, 'extras.json'), 'entries')
 const extras = createExtras({
   translate,
