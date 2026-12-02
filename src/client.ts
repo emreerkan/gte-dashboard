@@ -39,6 +39,8 @@ export function createClient(deps: ClientDeps = {}): Client {
     let last: HttpResult = { ok: false, error: 'not attempted' }
     for (let i = 0; i < ATTEMPTS; i++) {
       if (networkFailures >= MAX_NETWORK_FAILURES) {
+        // Report once, then reset: the caller pauses before the next call.
+        networkFailures = 0
         return { ok: false, error: `translate.wordpress.org unreachable; stopped after ${MAX_NETWORK_FAILURES} network failures`, breaker: true }
       }
       const wait = lastEnd + GAP_MS - now()

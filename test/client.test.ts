@@ -87,7 +87,15 @@ test('circuit breaker after 5 network failures', async () => {
   assert.equal(h.calls.length, 5)
   assert.equal(r1.ok, false)
   assert.equal(r2.ok === false && r2.breaker, true)
+})
+
+test('breaker resets after it is reported, so a later call can try again', async () => {
+  // The caller (refresher) owns the long pause; the client must not stay dead forever.
+  const h = harness(['boom', 'boom', 'boom', 'boom', 'boom', ok()])
+  await h.client.get('u1')
+  const r2 = await h.client.get('u2')
+  assert.equal(r2.ok === false && r2.breaker, true)
   const r3 = await h.client.get('u3')
-  assert.equal(h.calls.length, 5, 'no fetch after the breaker opened')
-  assert.equal(r3.ok === false && r3.breaker, true)
+  assert.equal(h.calls.length, 6)
+  assert.equal(r3.ok, true)
 })
