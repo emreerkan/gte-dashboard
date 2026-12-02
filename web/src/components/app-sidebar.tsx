@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { formatAge } from '@/lib/logic'
+import { applyBranchFilter, formatAge, latestBranches } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -25,7 +25,11 @@ export function AppSidebar({ d }: { d: Dashboard }) {
     { view: 'top', label: 'Top 500', icon: <Trophy /> },
     { view: 'links', label: 'Links & tools', icon: <BookOpen /> },
   ]
-  const fetched = status?.rows.map((r) => r.fetchedAt).filter((t): t is number => t !== null) ?? []
+  // Old release branches refresh only once a day; the age shown is for the default view.
+  const rows = status?.rows ?? []
+  const fetched = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))
+    .map((r) => r.fetchedAt)
+    .filter((t): t is number => t !== null)
   const oldest = fetched.length ? Math.min(...fetched) : null
 
   return (

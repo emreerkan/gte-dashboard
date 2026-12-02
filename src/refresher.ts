@@ -1,4 +1,4 @@
-import { API_BASE, MAX_AGE_MS, MIN_AGE_MS } from './config.ts'
+import { API_BASE, MAX_AGE_MS, MIN_AGE_MS, OLD_BRANCH_MAX_AGE_MS } from './config.ts'
 import type { HttpResult } from './client.ts'
 import { createGate, mustPause, type Gate } from './gate.ts'
 import { defaultView, type Project } from './projects.ts'
@@ -43,12 +43,14 @@ export function createRefresher(o: RefresherOptions) {
   }
   const isQueued = (path: string) => path === current || queue.includes(path)
 
-  function enqueueStale(minAgeMs: number, bypassCache: boolean): void {
+  /** `oldBranchAgeMs` applies to the projects outside the default view (old release branches). */
+  function enqueueStale(minAgeMs: number, oldBranchAgeMs: number, bypassCache: boolean): void {
     if (paused()) return
-    const old = o.projects().map((p) => p.path).filter((p) => olderThan(p, minAgeMs))
+    const paths = o.projects().map((p) => p.path)
+    const first = defaultView(paths)
+    const old = paths.filter((p) => olderThan(p, first.has(p) ? minAgeMs : oldBranchAgeMs))
     if (bypassCache) for (const p of old) if (p !== current) bust.add(p)
     // The default view first (what most visitors see), then the old branches; each group stalest first.
-    const first = defaultView(o.projects().map((p) => p.path))
     const stale = old
       .filter((p) => !isQueued(p))
       .sort((a, b) => Number(first.has(b)) - Number(first.has(a)) || (lastAttempt(a) ?? -Infinity) - (lastAttempt(b) ?? -Infinity))
@@ -120,13 +122,13 @@ export function createRefresher(o: RefresherOptions) {
   }
 
   return {
-    /** A person used the page: refresh projects older than MAX_AGE, through the edge cache. */
+    /** A person used the page: refresh projects older than MAX_AGE (old branches: OLD_BRANCH_MAX_AGE), through the edge cache. */
     onPageView(): void {
-      enqueueStale(MAX_AGE_MS, false)
+      enqueueStale(MAX_AGE_MS, OLD_BRANCH_MAX_AGE_MS, false)
     },
     /** Header refresh button: refresh projects older than MIN_AGE, bypassing the edge cache. */
     refreshAll(): void {
-      enqueueStale(MIN_AGE_MS, true)
+      enqueueStale(MIN_AGE_MS, MIN_AGE_MS, true)
     },
     /** Row refresh button: put one project at the front if older than MIN_AGE. */
     refreshOne(path: string): boolean {

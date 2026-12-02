@@ -26,7 +26,9 @@ one-click links into translate.wordpress.org.
 There is no cron, and loading the page fetches nothing upstream. When a person
 interacts with the page (mouse, scroll, key, touch), the page asks the server once
 (then at most every 15 minutes) to refresh projects whose data is older than 15
-minutes. Crawlers and link previews that only load the page cause no upstream
+minutes. Old release branches (all but the latest three) wait 24 hours: their
+originals do not change and their translations rarely do. The default view is
+refreshed first. Crawlers and link previews that only load the page cause no upstream
 requests. The server refreshes in the background through one serial queue: one
 request at a time, at least 3 s apart (`GAP_MS`). These refreshes read through the upstream edge
 cache (it keeps answers for 15 minutes), so data can be up to ~30 minutes old;
@@ -42,8 +44,9 @@ after 10/30/90 s, then pauses. The request rate has a fixed ceiling
 
 translate.wordpress.org publishes no rate limit for its API. Measured: from a
 residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request at
-a 3 s gap got a 429, and a 10 s gap caused none over a full run. Raise `GAP_MS` if
-your host gets 429s.
+a 3 s gap got a 429; 5 s and 10 s caused none. Answers from the edge cache count
+toward the limit too (the 429 comes before the cache), so reading through the cache
+does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 
 The locale panels (requests, plugin and theme queues, top 500) never refresh by
 themselves: each panel shows its data age, is marked "Old" after 15 minutes

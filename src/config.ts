@@ -13,6 +13,8 @@ export const MAX_NETWORK_FAILURES = 5
 
 /** On page open, refresh projects older than this (the upstream edge cache TTL). */
 export const MAX_AGE_MS = 900_000
+/** On page open, old release branches (outside the default view) wait this long: they rarely change. */
+export const OLD_BRANCH_MAX_AGE_MS = 86_400_000
 /** Refresh buttons refresh projects older than this. */
 export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
