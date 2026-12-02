@@ -9,6 +9,7 @@ import { createServer } from '../src/server.ts'
 import { createStore } from '../src/store.ts'
 import { parseAnswer } from '../src/sets.ts'
 import type { Refresher } from '../src/refresher.ts'
+import type { Extras } from '../src/extras.ts'
 
 const publicDir = mkdtempSync(join(tmpdir(), 'gte-public-'))
 for (const f of ['logic.js', 'style.css']) writeFileSync(join(publicDir, f), `/* ${f} */`)
@@ -25,8 +26,13 @@ const refresher = {
   state: () => ({ running: false, queued: 0, pausedUntil: null }),
   idle: async () => {},
 } as Refresher
+const extras = {
+  onView: (k: string) => { calls.push(`extras:${k}`); return k === 'it' },
+  view: (k: string) => (k === 'it' ? { requests: null, queued: 0 } : null),
+  idle: async () => {},
+} as unknown as Extras
 
-const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher })
+const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras })
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
 const port = (server.address() as AddressInfo).port
 after(() => server.close())
@@ -84,6 +90,21 @@ test('POST /api/view starts the page-view refresh; GET does not', async () => {
   assert.deepEqual(calls, ['view'])
   assert.equal((await req('GET', '/gte-dashboard/api/view')).status, 404)
   assert.deepEqual(calls, ['view'])
+  calls.length = 0
+  assert.equal((await req('POST', '/gte-dashboard/api/view?locale=it')).status, 202)
+  assert.equal((await req('POST', '/gte-dashboard/api/view?locale=%3Cx%3E')).status, 202)
+  assert.deepEqual(calls, ['view', 'extras:it', 'view'], 'a bad locale key never reaches extras')
+})
+
+test('GET /api/extras reads only', async () => {
+  calls.length = 0
+  const r = await req('GET', '/gte-dashboard/api/extras?locale=it')
+  assert.equal(r.status, 200)
+  assert.equal(r.headers['cache-control'], 'no-store')
+  assert.deepEqual(JSON.parse(r.body), { requests: null, queued: 0 })
+  assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=xx')).status, 404)
+  assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=%3Cx%3E')).status, 404)
+  assert.deepEqual(calls, [])
 })
 
 test('static route rejects traversal', async () => {

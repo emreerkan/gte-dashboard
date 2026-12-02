@@ -2,6 +2,7 @@ import http from 'node:http'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Extras } from './extras.ts'
 import type { Project } from './projects.ts'
 import type { Refresher } from './refresher.ts'
 import type { Store } from './store.ts'
@@ -13,6 +14,7 @@ export type ServerDeps = {
   projects: () => Project[]
   store: Store
   refresher: Refresher
+  extras: Extras
   now?: () => number
 }
 
@@ -81,7 +83,14 @@ export function createServer(d: ServerDeps): http.Server {
     // page (or poll /api/status) never cause upstream requests.
     if (req.method === 'POST' && path === '/api/view') {
       d.refresher.onPageView()
+      const key = url.searchParams.get('locale')
+      if (key !== null && LOCALE_KEY_RE.test(key)) d.extras.onView(key)
       return json(res, 202, { queued: true })
+    }
+    if (req.method === 'GET' && path === '/api/extras') {
+      const key = url.searchParams.get('locale') ?? ''
+      const v = LOCALE_KEY_RE.test(key) ? d.extras.view(key) : null
+      return v ? json(res, 200, v) : json(res, 404, { error: 'unknown locale' })
     }
     if (req.method === 'POST' && path === '/api/refresh') {
       const p = url.searchParams.get('path')

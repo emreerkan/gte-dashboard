@@ -1,0 +1,157 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { HttpResult } from '../src/client.ts'
+import { createExtras, type ExtrasEntry } from '../src/extras.ts'
+import { createGate } from '../src/gate.ts'
+import { createJsonMap } from '../src/store.ts'
+
+const fx = (f: string) => readFileSync(`test/fixtures/${f}`, 'utf8')
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+const T0 = Date.UTC(2026, 11, 2, 9)
+const TR = { key: 'tr', name: 'Turkish', wpLocale: 'tr_TR' }
+
+type Respond = (url: string) => HttpResult
+const ok = (body: string): HttpResult => ({ ok: true, status: 200, body })
+
+function defaultRespond(url: string): HttpResult {
+  if (url.includes('make.wordpress.org')) return ok(fx('requests-tr.xml'))
+  if (url.includes('/api/projects/')) return ok(fx('wp-dev.json'))
+  if (url.includes('/stats/')) return ok(fx('stats-plugins-tr.html'))
+  if (url.includes('wp-themes/?filter')) return ok(fx('cards-empty.html'))
+  return ok(fx('cards-plugins-tr.html'))
+}
+
+function setup(respond: Respond = defaultRespond) {
+  let t = T0
+  const urls: string[] = []
+  const get = async (url: string) => { urls.push(url); await new Promise((r) => setImmediate(r)); return respond(url) }
+  const opts = { now: () => t, log: () => {} }
+  const tGate = createGate({ name: 'translate', ...opts })
+  const mGate = createGate({ name: 'make', ...opts })
+  const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
+  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : null), ...opts })
+  return { x, urls, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
+}
+
+test('unknown locale queues nothing', async () => {
+  const h = setup()
+  assert.equal(h.x.onView('xx'), false)
+  await h.x.idle()
+  assert.deepEqual(h.urls, [])
+  assert.equal(h.x.view('xx'), null)
+})
+
+test('a view fetches every source once, and the projects named in open requests', async () => {
+  const h = setup()
+  assert.equal(h.x.onView('tr'), true)
+  await h.x.idle()
+  const u = new Set(h.urls)
+  for (const want of [
+    'https://make.wordpress.org/polyglots/tag/tr_TR/feed/?resolved=unresolved',
+    'https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy',
+    'https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy-by-modified-date-asc',
+    'https://translate.wordpress.org/locale/tr/default/wp-themes/?filter=strings-waiting-and-fuzzy',
+    'https://translate.wordpress.org/locale/tr/default/wp-themes/?filter=strings-waiting-and-fuzzy-by-modified-date-asc',
+    'https://translate.wordpress.org/locale/tr/default/stats/plugins/',
+    'https://translate.wordpress.org/locale/tr/default/stats/themes/',
+    'https://translate.wordpress.org/api/projects/wp-plugins/taxten-fatura-entegratoru/stable/',
+    'https://translate.wordpress.org/api/projects/wp-plugins/taxten-fatura-entegratoru/dev/',
+    'https://translate.wordpress.org/api/projects/wp-plugins/taxten-fatura-entegratoru/stable-readme/',
+    'https://translate.wordpress.org/api/projects/wp-plugins/taxten-fatura-entegratoru/dev-readme/',
+  ]) assert.ok(u.has(want), `missing ${want}\n${h.urls.join('\n')}`)
+  assert.equal(h.urls.length, u.size, 'no URL twice')
+
+  const before = h.urls.length
+  h.clock.set(T0 + 10 * 60_000)
+  h.x.onView('tr')
+  await h.x.idle()
+  assert.equal(h.urls.length, before, 'nothing is old after 10 min')
+})
+
+test('view joins open requests with the project counts for the locale', async () => {
+  const h = setup()
+  h.x.onView('tr')
+  await h.x.idle()
+  const v = h.x.view('tr')!
+  assert.equal(v.requests!.data!.length, 4)
+  const first = v.requests!.data![0]
+  assert.equal(first.title, 'PTE Request for Taxten Fatura Entegratörü')
+  assert.deepEqual(first.counts, [
+    { label: 'Stable', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/stable/tr/default/' },
+    { label: 'Dev', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/dev/tr/default/' },
+    { label: 'Stable readme', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/stable-readme/tr/default/' },
+    { label: 'Dev readme', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/dev-readme/tr/default/' },
+  ])
+  assert.equal(v.waiting.plugins.most.data![0].slug, 'learnpress')
+  assert.deepEqual(v.waiting.themes.oldest.data, [])
+})
+
+test('top 500 summary: language pack counts, near list, waiting list', async () => {
+  const h = setup()
+  h.x.onView('tr')
+  await h.x.idle()
+  const top = h.x.view('tr')!.top.plugins.data!
+  assert.equal(top.total, 40)
+  assert.ok(top.at90 >= top.at100)
+  assert.ok(top.near.every((r) => r.percent >= 80 && r.percent < 90))
+  assert.ok(top.near.some((r) => r.slug === 'elementor'))
+  for (let i = 1; i < top.near.length; i++) assert.ok(top.near[i - 1].untranslated <= top.near[i].untranslated, 'fewest strings to go first')
+  assert.ok(top.waiting.every((r) => r.waiting > 0))
+  assert.equal(top.change, null, 'no snapshot 7 days ago yet')
+})
+
+test('top 500 change against the snapshot of 7 or more days ago', async () => {
+  const h = setup()
+  h.map.set('history:tr:plugins', { data: [{ day: '2026-11-24', at90: 3, at100: 1, total: 40 }], fetchedAt: T0 - 8 * DAY, error: null, errorAt: null })
+  h.x.onView('tr')
+  await h.x.idle()
+  const top = h.x.view('tr')!.top.plugins.data!
+  assert.deepEqual(top.change, { since: '2026-11-24', at90: top.at90 - 3 })
+  const hist = h.map.data.get('history:tr:plugins')!.data as { day: string }[]
+  assert.deepEqual(hist.map((x) => x.day), ['2026-11-24', '2026-12-02'])
+})
+
+test('a 429 from translate.wordpress.org pauses that host only', async () => {
+  const h = setup((url) => (url.includes('translate.wordpress.org') ? { ok: false, status: 429, error: 'HTTP 429' } : defaultRespond(url)))
+  h.x.onView('tr')
+  await h.x.idle()
+  assert.equal(h.urls.filter((u) => u.includes('translate.wordpress.org')).length, 1, 'queue dropped after the 429')
+  assert.ok(h.tGate.paused())
+  assert.ok(!h.mGate.paused())
+  assert.equal(h.x.view('tr')!.requests!.data!.length, 4)
+})
+
+test('markup the parser does not know is recorded as "source changed"; old data stays', async () => {
+  let broken = false
+  const h = setup((url) => (broken && url.includes('/stats/') ? ok('<html>new design</html>') : defaultRespond(url)))
+  h.x.onView('tr')
+  await h.x.idle()
+  broken = true
+  h.clock.set(T0 + 7 * HOUR)
+  h.x.onView('tr')
+  await h.x.idle()
+  const p = h.x.view('tr')!.top.plugins
+  assert.equal(p.error, 'source changed')
+  assert.equal(p.data!.total, 40)
+  assert.ok(!h.tGate.paused(), 'a changed page is not a block')
+})
+
+test('budget: at most 120 fetches per host per rolling hour', async () => {
+  const g = setup()
+  for (let i = 0; i < 200; i++) {
+    g.map.data.clear() // every source is old again
+    g.x.onView('tr')
+    await g.x.idle()
+  }
+  assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 120)
+  assert.equal(g.urls.filter((u) => u.includes('translate.wordpress.org')).length, 120)
+  g.clock.set(T0 + HOUR + 1)
+  g.map.data.clear()
+  g.x.onView('tr')
+  await g.x.idle()
+  assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 121, 'the window moves on')
+})

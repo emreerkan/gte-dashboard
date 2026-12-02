@@ -10,6 +10,13 @@ one-click links into translate.wordpress.org.
 - **WordPress branches**: the latest 3 release branches by default, or all
   (4.7.x and newer).
 - Each non-zero count links to that filter on translate.wordpress.org.
+- **Open requests** for the locale from the Polyglots site (unresolved posts), each
+  with the waiting / fuzzy counts of the plugin or theme it is about.
+- **Plugins and themes with waiting or fuzzy strings** (most first / oldest first) and
+  the **top 500** summary: how many are at the language pack level (90 %), which are
+  close to it, which have suggestions waiting, and the change over 7 days.
+- Locale shortcuts (glossary, discussions, consistency, team page, …) and a list of
+  editor tools.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 
@@ -37,6 +44,13 @@ residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request a
 a 3 s gap got a 429, and a 10 s gap caused none over a full run. Raise `GAP_MS` if
 your host gets 429s.
 
+The locale panels use the same trigger and the same pause. Their sources are the
+Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API), refreshed
+after 15 minutes (requests), 1 hour (waiting lists, project counts) or 6 hours (top
+500). At most 120 of these requests per host per hour. A page whose markup changed
+shows "source changed" and keeps the old data. Design:
+[`docs/superpowers/specs/2026-12-02-locale-extras.md`](docs/superpowers/specs/2026-12-02-locale-extras.md).
+
 Background and measurements: [`SPIKE.md`](SPIKE.md).
 
 ## Run
@@ -56,7 +70,7 @@ Environment:
 |---|---|---|
 | `PORT` | `3030` | |
 | `HOST` | `127.0.0.1` | |
-| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project) |
+| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project) and `extras.json` (locale panels) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 

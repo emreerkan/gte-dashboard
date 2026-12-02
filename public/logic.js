@@ -113,3 +113,37 @@ export function unknownNote(rows) {
 export function viewDue(last, now, everyMs) {
   return last === null || now - last >= everyMs
 }
+
+const T = 'https://translate.wordpress.org'
+const MAKE = 'https://make.wordpress.org/polyglots'
+const setPath = (key) => (key.includes('/') ? key : `${key}/default`)
+
+/** Locale links for the shortcut bar. `wpLocale` is null when unknown. */
+export function shortcuts(key, wpLocale) {
+  const base = `${T}/locale/${setPath(key)}/`
+  const list = [
+    { label: 'All projects', href: base },
+    { label: 'Plugins waiting', href: `${base}wp-plugins/?filter=strings-waiting-and-fuzzy` },
+    { label: 'Themes waiting', href: `${base}wp-themes/?filter=strings-waiting-and-fuzzy` },
+    { label: 'Top 500 plugins', href: `${base}stats/plugins/` },
+    { label: 'Top 500 themes', href: `${base}stats/themes/` },
+  ]
+  if (wpLocale) list.push({ label: 'Open requests', href: `${MAKE}/tag/${wpLocale}/?resolved=unresolved` })
+  list.push(
+    { label: 'Discussions', href: `${base}discussions/` },
+    { label: 'Glossary', href: `${base}glossary/` },
+    { label: 'Consistency', href: `${T}/consistency/?set=${encodeURIComponent(setPath(key))}` },
+  )
+  if (wpLocale) list.push({ label: 'Locale team', href: `${MAKE}/teams/?locale=${wpLocale}` })
+  return list
+}
+
+/** The locale's page of one plugin or theme. */
+export function projectLink(key, p) {
+  return `${T}/locale/${setPath(key)}/wp-${p.type}/${p.slug}/`
+}
+
+/** Locale tags of a request without the viewer's own. */
+export function otherLocales(locales, wpLocale) {
+  return locales.filter((l) => l !== wpLocale)
+}

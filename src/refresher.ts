@@ -1,11 +1,9 @@
-import { API_BASE, MAX_AGE_MS, MIN_AGE_MS, PAUSE_MS } from './config.ts'
+import { API_BASE, MAX_AGE_MS, MIN_AGE_MS } from './config.ts'
 import type { HttpResult } from './client.ts'
+import { createGate, mustPause, type Gate } from './gate.ts'
 import type { Project } from './projects.ts'
 import { parseAnswer } from './sets.ts'
 import type { Store } from './store.ts'
-
-/** Statuses that mean "stop asking" for the whole client, not for one project. */
-const BLOCKED = new Set([401, 403, 407, 429, 451])
 
 export type RefresherOptions = {
   get: (url: string) => Promise<HttpResult>
@@ -13,6 +11,8 @@ export type RefresherOptions = {
   projects: () => Project[]
   now?: () => number
   log?: (m: string) => void
+  /** Shared with other queues that talk to translate.wordpress.org. */
+  gate?: Gate
 }
 
 /**
@@ -28,9 +28,8 @@ export function createRefresher(o: RefresherOptions) {
   const bust = new Set<string>()
   let current: string | null = null
   let running: Promise<void> | null = null
-  let pausedUntil: number | null = null
-
-  const paused = () => pausedUntil !== null && now() < pausedUntil
+  const gate = o.gate ?? createGate({ name: 'refresh', now, log })
+  const paused = gate.paused
   /** Last attempt, successful or not: a failing project waits like a fresh one. */
   const lastAttempt = (path: string): number | null => {
     const e = o.store.get(path)
@@ -61,10 +60,9 @@ export function createRefresher(o: RefresherOptions) {
   }
 
   function pause(retryAfterMs: number | undefined): void {
-    pausedUntil = now() + Math.max(PAUSE_MS, retryAfterMs ?? 0)
+    gate.pause(retryAfterMs)
     queue.length = 0
     bust.clear()
-    log(`refresh: paused until ${new Date(pausedUntil).toISOString()}`)
   }
 
   async function fetchOne(path: string): Promise<boolean> {
@@ -86,7 +84,7 @@ export function createRefresher(o: RefresherOptions) {
       return true
     }
     log(`refresh: ${path}: ${r.error}`)
-    if (r.breaker || r.status === undefined || BLOCKED.has(r.status) || r.status >= 500) {
+    if (mustPause(r)) {
       o.store.saveError(path, r.error, now())
       pause(r.retryAfterMs)
       return false
@@ -140,7 +138,7 @@ export function createRefresher(o: RefresherOptions) {
       return true
     },
     state(): { running: boolean; queued: number; pausedUntil: number | null } {
-      return { running: running !== null, queued: queue.length, pausedUntil: paused() ? pausedUntil : null }
+      return { running: running !== null, queued: queue.length, pausedUntil: gate.pausedUntil() }
     },
     async idle(): Promise<void> {
       while (running) await running

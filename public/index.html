@@ -34,6 +34,13 @@
   <main>
     <p class="notice" id="notice" role="status" hidden></p>
     <p class="hint" id="hint">Choose your locale to see which WordPress core projects need translation or review.</p>
+    <nav class="shortcuts" id="shortcuts" aria-label="Locale links" hidden></nav>
+
+    <section class="panel" id="requests" aria-labelledby="requests-h" hidden>
+      <h2 id="requests-h">Open requests <span class="age" id="requests-age"></span></h2>
+      <p class="panel-error" id="requests-error" hidden></p>
+      <ul class="items" id="requests-list"></ul>
+    </section>
 
     <section id="view" hidden>
       <div class="controls">
@@ -69,10 +76,43 @@
       </div>
       <p class="empty" id="empty" hidden></p>
     </section>
+
+    <section class="panel" id="queues" aria-labelledby="queues-h" hidden>
+      <div class="panel-head">
+        <h2 id="queues-h">Plugins and themes with waiting or fuzzy strings</h2>
+        <div class="branches" role="group" aria-label="Order">
+          <button type="button" class="seg order" data-order="most" aria-pressed="true">Most first</button>
+          <button type="button" class="seg order" data-order="oldest" aria-pressed="false">Oldest first</button>
+        </div>
+      </div>
+      <div class="cols">
+        <div><h3>Plugins <span class="age" id="q-plugins-age"></span></h3><p class="panel-error" id="q-plugins-error" hidden></p><ol class="items" id="q-plugins"></ol></div>
+        <div><h3>Themes <span class="age" id="q-themes-age"></span></h3><p class="panel-error" id="q-themes-error" hidden></p><ol class="items" id="q-themes"></ol></div>
+      </div>
+    </section>
+
+    <section class="panel" id="top" aria-labelledby="top-h" hidden>
+      <h2 id="top-h">Top 500 plugins and themes</h2>
+      <p class="muted small">A language pack is built when the Stable strings reach 90 %. The percent here is for the whole project.</p>
+      <div class="cols">
+        <div id="top-plugins"></div>
+        <div id="top-themes"></div>
+      </div>
+    </section>
   </main>
 
   <footer>
-    <p>Data from the <a href="https://translate.wordpress.org/">translate.wordpress.org</a> API. Rows older than 15 minutes refresh when you open the page; one request every few seconds, so a full refresh takes a few minutes. Waiting = suggestions to review.</p>
+    <section class="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h">Tools for editors</h2>
+      <ul>
+        <li><a href="https://github.com/Mte90/GlotDict">GlotDict</a> (<a href="https://chromewebstore.google.com/detail/glotdict/jfdkihdmokdigeobcmnjmgigcgckljgl">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/glotdict/">Firefox</a>): glossary in the editor, placeholder and punctuation warnings, review shortcuts.</li>
+        <li><a href="https://github.com/vibgyj/WPTranslationFiller">WordPress Translation Filler Extended</a> (<a href="https://chromewebstore.google.com/detail/wordpress-translation-fil/fpmjcgmhkbgdkggnkbamibglcpiijhim">Chrome</a>, <a href="https://addons.mozilla.org/nl/firefox/addon/wp-translation-filler-extended/">Firefox</a>): quality checks and machine translation suggestions.</li>
+        <li><a href="https://github.com/vlad-timotei/wpgp-tools">WPGP Tools</a> (<a href="https://chromewebstore.google.com/detail/wpgp-tools/bioidgadpdnajjaddfmoaohflfbmmhcn">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/wpgpt/">Firefox</a>): consistency lookup, translation history, checks. Last release 2023.</li>
+        <li><a href="https://wp-polyglots-facilitator.jesusamieiro.com/">WP Polyglots Facilitator</a>: pre-translated .po files from a related locale.</li>
+        <li><a href="https://make.wordpress.org/polyglots/handbook/for-editors/">Polyglots handbook for editors</a> · <a href="https://make.wordpress.org/polyglots/handbook/plugin-theme-authors-guide/pte-request/">PTE requests</a> · <a href="https://make.wordpress.org/polyglots/handbook/translating/glotpress-translate-wordpress-org/tools/">Handbook tools page</a> · <a href="https://translate.wordpress.org/stats/">All locales stats</a> · <a href="https://translate.wordpress.org/events/">Translation events</a></li>
+      </ul>
+    </section>
+    <p>Data from <a href="https://translate.wordpress.org/">translate.wordpress.org</a> and the <a href="https://make.wordpress.org/polyglots/">Polyglots</a> site. Data older than 15 minutes (pages: 1 hour, top 500: 6 hours) refreshes after you use the page; one request every few seconds. Waiting = suggestions to review.</p>
   </footer>
 </body>
 </html>

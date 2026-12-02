@@ -29,8 +29,9 @@ function parseRetryAfter(value: string | null, nowMs: number, cap = RETRY_AFTER_
  * pauses all requests at least that long. After MAX_NETWORK_FAILURES
  * consecutive network failures every call fails fast (breaker).
  */
-export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number } = {}): Client {
+export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number; name?: string } = {}): Client {
   const gapMs = Math.max(GAP_MS, opts.gapMs ?? GAP_MS)
+  const name = opts.name ?? 'translate.wordpress.org'
   const doFetch = deps.fetch ?? ((input: string, init?: RequestInit) => globalThis.fetch(input, init))
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const now = deps.now ?? Date.now
@@ -44,7 +45,7 @@ export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number } = {
       if (networkFailures >= MAX_NETWORK_FAILURES) {
         // Report once, then reset: the caller pauses before the next call.
         networkFailures = 0
-        return { ok: false, error: `translate.wordpress.org unreachable; stopped after ${MAX_NETWORK_FAILURES} network failures`, breaker: true }
+        return { ok: false, error: `${name} unreachable; stopped after ${MAX_NETWORK_FAILURES} network failures`, breaker: true }
       }
       const wait = lastEnd + gapMs - now()
       if (wait > 0) await sleep(wait)

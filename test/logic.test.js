@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue } from '../public/logic.js'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../public/logic.js'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -101,4 +101,28 @@ test('viewDue: the first interaction asks for a refresh, then at most once per 1
   assert.equal(viewDue(null, 1_000, every), true)
   assert.equal(viewDue(1_000, 1_000 + every - 1, every), false)
   assert.equal(viewDue(1_000, 1_000 + every, every), true)
+})
+
+test('shortcuts: locale links for a default set and a variant', () => {
+  const tr = shortcuts('tr', 'tr_TR')
+  const by = Object.fromEntries(tr.map((s) => [s.label, s.href]))
+  assert.equal(by['All projects'], 'https://translate.wordpress.org/locale/tr/default/')
+  assert.equal(by['Plugins waiting'], 'https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy')
+  assert.equal(by['Themes waiting'], 'https://translate.wordpress.org/locale/tr/default/wp-themes/?filter=strings-waiting-and-fuzzy')
+  assert.equal(by['Top 500 plugins'], 'https://translate.wordpress.org/locale/tr/default/stats/plugins/')
+  assert.equal(by['Top 500 themes'], 'https://translate.wordpress.org/locale/tr/default/stats/themes/')
+  assert.equal(by['Open requests'], 'https://make.wordpress.org/polyglots/tag/tr_TR/?resolved=unresolved')
+  assert.equal(by.Discussions, 'https://translate.wordpress.org/locale/tr/default/discussions/')
+  assert.equal(by.Glossary, 'https://translate.wordpress.org/locale/tr/default/glossary/')
+  assert.equal(by.Consistency, 'https://translate.wordpress.org/consistency/?set=tr%2Fdefault')
+  assert.equal(by['Locale team'], 'https://make.wordpress.org/polyglots/teams/?locale=tr_TR')
+  const de = Object.fromEntries(shortcuts('de/formal', 'de_DE_formal').map((s) => [s.label, s.href]))
+  assert.equal(de.Glossary, 'https://translate.wordpress.org/locale/de/formal/glossary/')
+  const none = shortcuts('xx', null).map((s) => s.label)
+  assert.ok(!none.includes('Open requests') && !none.includes('Locale team'))
+})
+
+test('projectLink and otherLocales', () => {
+  assert.equal(projectLink('de/formal', { type: 'plugins', slug: 'akismet' }), 'https://translate.wordpress.org/locale/de/formal/wp-plugins/akismet/')
+  assert.deepEqual(otherLocales(['el', 'tr_TR', 'es_ES'], 'tr_TR'), ['el', 'es_ES'])
 })

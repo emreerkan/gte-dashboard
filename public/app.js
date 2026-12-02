@@ -1,4 +1,4 @@
-import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue } from './logic.js?v=__V__'
+import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from './logic.js?v=__V__'
 
 const POLL_MS = 10_000
 const MIN_AGE_MS = 120_000
@@ -19,7 +19,11 @@ const ui = {
   skew: 0, // server clock - client clock
   timer: null,
   requests: latestOnly(),
-  lastView: null, // when this tab last asked the server to refresh old data
+  lastViews: {}, // locale -> when this tab last asked the server to refresh old data
+  extras: null,
+  extrasTimer: null,
+  extrasRequests: latestOnly(),
+  order: 'most',
 }
 
 /** One pending status reload at most. */
@@ -90,6 +94,7 @@ async function loadLocales() {
 async function loadStatus() {
   clearTimeout(ui.timer)
   if (!ui.locale) return
+  extrasIn(0)
   const token = ui.requests.next()
   let res
   let body = null
@@ -122,6 +127,7 @@ async function loadStatus() {
   // First run on an empty server: the locale list fills while rows arrive.
   if ($('locale').options.length <= 1) await loadLocales()
   render()
+  renderExtras()
 }
 
 function render() {
@@ -142,7 +148,7 @@ function render() {
     b.setAttribute('aria-pressed', String(b.dataset.tab === ui.tab))
     b.querySelector('.n').textContent = `(${counts[b.dataset.tab]})`
   }
-  for (const b of document.querySelectorAll('.seg')) b.setAttribute('aria-pressed', String(b.dataset.branches === ui.branches))
+  for (const b of document.querySelectorAll('.seg[data-branches]')) b.setAttribute('aria-pressed', String(b.dataset.branches === ui.branches))
   for (const th of document.querySelectorAll('th[data-sort]')) {
     if (th.dataset.sort === ui.sort.key) th.setAttribute('aria-sort', ui.sort.dir === 'asc' ? 'ascending' : 'descending')
     else th.removeAttribute('aria-sort')
@@ -217,16 +223,22 @@ function wire() {
   $('locale').addEventListener('change', (e) => {
     ui.locale = e.target.value || null
     ui.status = null
+    ui.extras = null
     $('view').hidden = true
     syncUrl()
     notice('')
     render()
+    renderExtras()
     loadStatus()
+    onInteraction()
   })
+  for (const b of document.querySelectorAll('.order')) {
+    b.addEventListener('click', () => { ui.order = b.dataset.order; renderExtras() })
+  }
   for (const b of document.querySelectorAll('.tab')) {
     b.addEventListener('click', () => { ui.tab = b.dataset.tab; syncUrl(); render() })
   }
-  for (const b of document.querySelectorAll('.seg')) {
+  for (const b of document.querySelectorAll('.seg[data-branches]')) {
     b.addEventListener('click', () => { ui.branches = b.dataset.branches; syncUrl(); render() })
   }
   for (const th of document.querySelectorAll('th[data-sort]')) {
@@ -243,8 +255,109 @@ function wire() {
     reloadIn(1000)
   })
   // Keep the age column current between polls.
-  setInterval(() => { if (ui.status) render() }, 30_000)
+  setInterval(() => { if (ui.status) render(); renderExtras() }, 30_000)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadIn(0) })
+}
+
+function extrasIn(ms) {
+  clearTimeout(ui.extrasTimer)
+  ui.extrasTimer = setTimeout(loadExtras, ms)
+}
+
+async function loadExtras() {
+  clearTimeout(ui.extrasTimer)
+  if (!ui.locale) return
+  const token = ui.extrasRequests.next()
+  try {
+    const res = await fetch(`api/extras?locale=${encodeURIComponent(ui.locale)}`)
+    if (!ui.extrasRequests.isCurrent(token)) return
+    ui.extras = res.ok ? await res.json() : null
+  } catch {
+    return
+  }
+  renderExtras()
+  if (ui.extras?.queued > 0) extrasIn(POLL_MS / 2)
+}
+
+const age = (p) => (p?.fetchedAt ? formatAge(serverNow() - p.fetchedAt) : '')
+const n = (v) => v.toLocaleString('en')
+
+function panelState(id, p, emptyText) {
+  const err = $(`${id}-error`)
+  err.hidden = !p?.error
+  err.textContent = p?.error ? `Last refresh failed: ${p.error}${p.data ? ' (older data below)' : ''}` : ''
+  if ($(`${id}-age`)) $(`${id}-age`).textContent = age(p)
+  if (!p || p.data === null) return [el('li', { class: 'muted', text: p?.error ? 'No data.' : 'Loading… (data loads after you use the page)' })]
+  if (p.data.length === 0) return [el('li', { class: 'muted', text: emptyText })]
+  return null
+}
+
+function renderRequest(r, wpLocale) {
+  const li = el('li')
+  li.append(el('a', { href: r.link, text: r.title }))
+  const meta = [`${r.author} · ${formatAge(serverNow() - r.date)} ago`]
+  li.append(el('span', { class: 'muted', text: ` ${meta.join(' · ')} ` }))
+  li.append(r.comments === 0
+    ? el('span', { class: 'badge warn', text: 'no reply' })
+    : el('span', { class: 'badge', text: `${r.comments} ${r.comments === 1 ? 'comment' : 'comments'}` }))
+  // Stable shows the language pack state; other parts only when they have strings to review.
+  for (const c of r.counts.filter((c, i) => i === 0 || c.waiting || c.fuzzy)) {
+    const parts = [`${c.label} ${c.percent}%`]
+    if (c.waiting) parts.push(`${n(c.waiting)} waiting`)
+    if (c.fuzzy) parts.push(`${n(c.fuzzy)} fuzzy`)
+    if (c.untranslated) parts.push(`${n(c.untranslated)} untranslated`)
+    const a = el('a', { href: c.link, text: parts.join(' · ') })
+    if (c.waiting || c.fuzzy) a.className = 'attention'
+    li.append(el('span', { class: 'counts' }, a))
+  }
+  const others = otherLocales(r.locales, wpLocale)
+  if (others.length) li.append(el('span', { class: 'muted small', title: others.join(', '), text: ` also for ${others.length} other locale${others.length === 1 ? '' : 's'}` }))
+  return li
+}
+
+function renderCard(c) {
+  return el('li', {},
+    el('a', { href: projectLink(ui.locale, c), text: c.name }),
+    el('span', { class: 'muted', text: ` ${n(c.waitingFuzzy)} waiting/fuzzy · ${c.percent}%` }))
+}
+
+function renderTop(box, type, p) {
+  box.replaceChildren(el('h3', {}, document.createTextNode(type === 'plugins' ? 'Plugins ' : 'Themes '), el('span', { class: 'age', text: age(p) })))
+  if (p?.error) box.append(el('p', { class: 'panel-error', text: `Last refresh failed: ${p.error}${p.data ? ' (older data below)' : ''}` }))
+  const t = p?.data
+  if (!t) { box.append(el('p', { class: 'muted', text: p?.error ? 'No data.' : 'Loading… (data loads after you use the page)' })); return }
+  const change = t.change ? ` (${t.change.at90 >= 0 ? '+' : ''}${t.change.at90} since ${t.change.since})` : ''
+  box.append(el('p', { text: `${t.at90} of ${t.total} at 90 % or more${change}; ${t.at100} at 100 %.` }))
+  const list = (title, rows, text) => {
+    if (!rows.length) return
+    box.append(el('h4', { text: title }), el('ol', { class: 'items' }, ...rows.slice(0, 10).map((r) =>
+      el('li', {}, el('a', { href: projectLink(ui.locale, r), text: r.name }), el('span', { class: 'muted', text: ` ${text(r)}` })))))
+  }
+  list('Close to 90 % (fewest strings to go first)', t.near, (r) => `${r.percent}% · ${n(r.untranslated)} untranslated`)
+  list('Waiting for review', t.waiting, (r) => `${n(r.waiting)} waiting · ${r.percent}%`)
+}
+
+function renderExtras() {
+  const on = Boolean(ui.locale)
+  const wpLocale = ui.status?.locale?.wpLocale ?? null
+  const x = on ? ui.extras : null
+  $('shortcuts').hidden = !on
+  if (on) $('shortcuts').replaceChildren(...shortcuts(ui.locale, wpLocale).map((s) => el('a', { href: s.href, text: s.label })))
+  $('requests').hidden = !x || x.requests === null
+  $('queues').hidden = !x
+  $('top').hidden = !x
+  if (!x) return
+
+  if (x.requests) {
+    const p = x.requests
+    $('requests-list').replaceChildren(...(panelState('requests', p, 'No open requests.') ?? p.data.map((r) => renderRequest(r, wpLocale))))
+  }
+  for (const b of document.querySelectorAll('.order')) b.setAttribute('aria-pressed', String(b.dataset.order === ui.order))
+  for (const type of ['plugins', 'themes']) {
+    const p = x.waiting[type][ui.order]
+    $(`q-${type}`).replaceChildren(...(panelState(`q-${type}`, p, 'Nothing waiting.') ?? p.data.map(renderCard)))
+    renderTop($(`top-${type}`), type, x.top[type])
+  }
 }
 
 /**
@@ -253,9 +366,11 @@ function wire() {
  */
 function onInteraction() {
   const t = Date.now()
-  if (document.hidden || !viewDue(ui.lastView, t, VIEW_EVERY_MS)) return
-  ui.lastView = t
-  fetch('api/view', { method: 'POST' }).then(() => reloadIn(1000), () => {})
+  const key = ui.locale ?? ''
+  if (document.hidden || !viewDue(ui.lastViews[key] ?? null, t, VIEW_EVERY_MS)) return
+  ui.lastViews[key] = t
+  const qs = ui.locale ? `?locale=${encodeURIComponent(ui.locale)}` : ''
+  fetch(`api/view${qs}`, { method: 'POST' }).then(() => { reloadIn(1000); extrasIn(1500) }, () => {})
 }
 
 wire()
