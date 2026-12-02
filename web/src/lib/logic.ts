@@ -130,15 +130,13 @@ const setPath = (key: string) => (key.includes('/') ? key : `${key}/default`)
 /** Locale links for the shortcut bar. `wpLocale` is null when unknown. */
 export function shortcuts(key: string, wpLocale: string | null): { label: string; href: string }[] {
   const base = `${T}/locale/${setPath(key)}/`
-  const list = [
-    { label: 'All projects', href: base },
+  const list = [{ label: 'All projects', href: base }]
+  if (wpLocale) list.push({ label: 'Open requests', href: `${MAKE}/tag/${wpLocale}/?resolved=unresolved` })
+  list.push(
     { label: 'Plugins waiting', href: `${base}wp-plugins/?filter=strings-waiting-and-fuzzy` },
     { label: 'Themes waiting', href: `${base}wp-themes/?filter=strings-waiting-and-fuzzy` },
     { label: 'Top 500 plugins', href: `${base}stats/plugins/` },
     { label: 'Top 500 themes', href: `${base}stats/themes/` },
-  ]
-  if (wpLocale) list.push({ label: 'Open requests', href: `${MAKE}/tag/${wpLocale}/?resolved=unresolved` })
-  list.push(
     { label: 'Discussions', href: `${base}discussions/` },
     { label: 'Glossary', href: `${base}glossary/` },
     { label: 'Consistency', href: `${T}/consistency/?set=${encodeURIComponent(setPath(key))}` },

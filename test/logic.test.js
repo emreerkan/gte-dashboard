@@ -105,6 +105,7 @@ test('viewDue: the first interaction asks for a refresh, then at most once per 1
 
 test('shortcuts: locale links for a default set and a variant', () => {
   const tr = shortcuts('tr', 'tr_TR')
+  assert.deepEqual(tr.slice(0, 2).map((s) => s.label), ['All projects', 'Open requests'])
   const by = Object.fromEntries(tr.map((s) => [s.label, s.href]))
   assert.equal(by['All projects'], 'https://translate.wordpress.org/locale/tr/default/')
   assert.equal(by['Plugins waiting'], 'https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy')
