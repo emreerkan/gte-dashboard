@@ -300,3 +300,14 @@ test('resume() sends nothing while the host is paused', async () => {
   await r.idle()
   assert.equal(calls, 0)
 })
+
+test('refreshEverything (night run): every project older than MIN_AGE, old branches too, cache bypassed', async () => {
+  const paths = ['wp/4.7.x', 'wp/6.7.x/admin', 'wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/dev']
+  const h = setup(paths)
+  for (const p of paths) h.store.saveOk(p, [], T0 - 60 * MIN)
+  h.store.saveOk('wp/dev', [], T0 - 1 * MIN)
+  h.r.refreshEverything()
+  await h.r.idle()
+  assert.deepEqual(h.fetched(), ['wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/4.7.x', 'wp/6.7.x/admin'])
+  assert.ok(h.urls.every((u) => /\?_=\d+$/.test(u)), 'all bypass the edge cache')
+})

@@ -23,6 +23,10 @@ export const EXTRAS_MAX_AGE = { requests: 15 * MIN, waiting: HOUR, stats: 6 * HO
 /** A refresh button does nothing for data younger than this. */
 export const EXTRAS_MIN_AGE = 2 * MIN
 export const BUDGET_PER_HOUR = 120
+/** The night run's upper estimate for one locale: 3 feed pages, 8 request plugins x 4, 4 lists, 2 stats. */
+const LOCALE_COST = 40
+/** Requests per hour the night run leaves for people's button presses. */
+const PEOPLE_RESERVE = 40
 const FEED_PAGE = 10
 const FEED_MAX_PAGES = 3
 /** Each plugin costs 4 API requests (one per sub-project). */
@@ -32,6 +36,7 @@ const LIST_MAX = 20
 const TYPES: ProjectType[] = ['plugins', 'themes']
 const ORDERS = { most: 'strings-waiting-and-fuzzy', oldest: 'strings-waiting-and-fuzzy-by-modified-date-asc' } as const
 type Order = keyof typeof ORDERS
+const ALL_SOURCES: Source[] = ['requests', 'waiting:plugins:most', 'waiting:plugins:oldest', 'waiting:themes:most', 'waiting:themes:oldest', 'stats:plugins', 'stats:themes']
 
 export type ExtrasEntry = { data: unknown; fetchedAt: number | null; error: string | null; errorAt: number | null }
 type JsonMap = ReturnType<typeof createJsonMap<ExtrasEntry>>
@@ -302,6 +307,17 @@ export function createExtras(o: ExtrasOptions) {
         return 'queued'
       }
       return 'unknown'
+    },
+
+    /** Night run: queue every panel of one locale (each one unless younger than EXTRAS_MIN_AGE). */
+    refreshLocale(key: string): void {
+      for (const s of ALL_SOURCES) this.refresh(key, s)
+    },
+
+    /** Night run: both hosts are not paused, and the budget has room for one locale and the people reserve. */
+    nightRoom(): boolean {
+      if (o.translate.gate.paused() || o.make.gate.paused()) return false
+      return o.translate.gate.spentLastHour() + LOCALE_COST + PEOPLE_RESERVE <= BUDGET_PER_HOUR
     },
 
     view(key: string): ExtrasView | null {

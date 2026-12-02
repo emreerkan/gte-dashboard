@@ -35,7 +35,8 @@ const extras = {
   idle: async () => {},
 } as unknown as Extras
 
-const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras })
+const active: string[] = []
+const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, onActivity: (k) => { active.push(k) } })
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
 const port = (server.address() as AddressInfo).port
 after(() => server.close())
@@ -125,6 +126,7 @@ test('POST /api/extras/refresh refreshes one panel', async () => {
   }
   assert.equal((await req('GET', '/gte-dashboard/api/extras/refresh?locale=it&source=requests')).status, 404)
   assert.deepEqual(calls, ['extras:it:stats:plugins', 'extras:xx:requests'], 'bad keys and sources never reach extras')
+  assert.deepEqual(active, ['it'], 'a panel button press on a known locale is activity')
 })
 
 test('GET /api/extras reads only', async () => {

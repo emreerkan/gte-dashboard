@@ -1,3 +1,5 @@
+import { parseUtcTime, type UtcTime } from './nightly.ts'
+
 /** Upstream identity. Never send an Origin header: the API varies its edge cache on it. */
 export const USER_AGENT = 'gte-dashboard (+ada.tools/gte-dashboard)'
 export const API_BASE = 'https://translate.wordpress.org/api/projects/'
@@ -20,7 +22,7 @@ export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   return {
     port: Number(e.PORT ?? 3030),
@@ -31,5 +33,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     gapMs: Math.max(GAP_MS, Number(e.GAP_MS) || 0),
     // Off (owner, 2026-12-02): core data refreshes only with the buttons. `1` refreshes old data on interaction again.
     autoRefresh: e.AUTO_REFRESH === '1',
+    // Night run time in UTC (HH:MM); `off` turns it off.
+    nightly: parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
   }
 }

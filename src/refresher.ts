@@ -152,6 +152,10 @@ export function createRefresher(o: RefresherOptions) {
     refreshAll(): void {
       enqueueStale(MIN_AGE_MS, OLD_BRANCH_MAX_AGE_MS, true)
     },
+    /** Night run: every project older than MIN_AGE, old branches too, bypassing the edge cache. */
+    refreshEverything(): void {
+      enqueueStale(MIN_AGE_MS, MIN_AGE_MS, true)
+    },
     /** Row refresh button: put one project at the front if older than MIN_AGE. */
     refreshOne(path: string): boolean {
       if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, MIN_AGE_MS)) return false

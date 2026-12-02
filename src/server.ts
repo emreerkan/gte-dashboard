@@ -17,6 +17,8 @@ export type ServerDeps = {
   now?: () => number
   /** Refresh old core data when a person interacts with the page (POST /api/view). Default off. */
   autoRefresh?: boolean
+  /** A person pressed a panel refresh button for this locale (the night run uses it). */
+  onActivity?: (key: string) => void
 }
 
 const TYPES: Record<string, string> = {
@@ -106,7 +108,9 @@ export function createServer(d: ServerDeps): http.Server {
       const key = url.searchParams.get('locale') ?? ''
       const source = url.searchParams.get('source') ?? ''
       const result = LOCALE_KEY_RE.test(key) && SOURCE_RE.test(source) ? d.extras.refresh(key, source as Source) : 'unknown'
-      return result === 'unknown' ? json(res, 404, { error: 'unknown locale or source' }) : json(res, 202, { result })
+      if (result === 'unknown') return json(res, 404, { error: 'unknown locale or source' })
+      d.onActivity?.(key)
+      return json(res, 202, { result })
     }
     if (req.method === 'GET' && path === '/api/extras') {
       const key = url.searchParams.get('locale') ?? ''

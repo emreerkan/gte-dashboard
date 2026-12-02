@@ -34,6 +34,14 @@ cache-busting query. One API answer holds every locale, so one GTE's refresh upd
 data for everyone. The page shows the progress and an estimate of the time left, and marks
 core data older than 15 minutes as "Old".
 
+Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
+too, cache bypassed), then every locale panel of each locale where a person pressed a panel
+refresh button in the last 7 days. Opening the page does not count, and the night run does
+not count either, so a locale that nobody works on drops out. The run takes one locale at a
+time and waits while the hourly budget has less than room for one locale plus 40 requests
+for people. It gives the top 500 history one point a day. A restart after a missed run
+starts it at once; a new install waits for the first scheduled time.
+
 With `AUTO_REFRESH=1`, old core data also refreshes when a person interacts with the page
 (mouse, scroll, key, touch; at most every 15 minutes): projects older than 15 minutes (old
 branches: 24 hours), read through the upstream edge cache (15 minutes), so data can be up
@@ -86,7 +94,8 @@ Environment:
 | `PORT` | `3030` | |
 | `HOST` | `127.0.0.1` | |
 | `AUTO_REFRESH` | off | `1`: old core data also refreshes when a person uses the page |
-| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown) |
+| `NIGHTLY_UTC` | `23:18` | night run time (UTC, `HH:MM`); `off` turns it off |
+| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 

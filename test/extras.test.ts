@@ -186,3 +186,25 @@ test('budget survives a restart: spends saved in the gate count', async () => {
   await x.idle()
   assert.equal(urls.length, 0)
 })
+
+test('refreshLocale (night run) queues every panel of the locale', async () => {
+  const h = setup()
+  h.x.refreshLocale('tr')
+  await h.x.idle()
+  for (const id of ['requests:tr_TR', 'waiting:tr:plugins:most', 'waiting:tr:plugins:oldest', 'waiting:tr:themes:most', 'waiting:tr:themes:oldest', 'stats:tr:plugins', 'stats:tr:themes']) {
+    assert.equal(h.map.data.get(id)?.fetchedAt, T0, id)
+  }
+})
+
+test('nightRoom: no pause, and room for one locale plus a reserve for people', () => {
+  const h = setup()
+  assert.equal(h.x.nightRoom(), true)
+  for (let i = 0; i < 40; i++) h.tGate.spend()
+  assert.equal(h.x.nightRoom(), true)
+  h.tGate.spend()
+  assert.equal(h.x.nightRoom(), false, '41 spent + 40 for a locale + 40 reserve > 120')
+  h.clock.set(T0 + HOUR + 1)
+  assert.equal(h.x.nightRoom(), true, 'spends older than 1 h do not count')
+  h.mGate.pause(undefined)
+  assert.equal(h.x.nightRoom(), false)
+})

@@ -5,6 +5,7 @@ import { createClient } from './client.ts'
 import { createExtras, type ExtrasEntry } from './extras.ts'
 import { createGate, type GateState } from './gate.ts'
 import { env } from './config.ts'
+import { ACTIVE_WINDOW_MS, RUN_LIMIT_MS, activeLocales, createNightly, runNight } from './nightly.ts'
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
 import { createServer } from './server.ts'
@@ -47,12 +48,47 @@ const extras = createExtras({
   map: extrasMap,
   locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
 })
+// Panel button presses per locale: the night run refreshes the locales with one in the last 7 days.
+type Activity = Record<string, number>
+const activity = (): Activity => (state.data.get('activity') as Activity | undefined) ?? {}
+function onActivity(key: string): void {
+  const now = Date.now()
+  const kept = Object.fromEntries(Object.entries(activity()).filter(([, at]) => now - at <= ACTIVE_WINDOW_MS))
+  state.set('activity', { ...kept, [key]: now })
+}
+const nightly = cfg.nightly
+  ? createNightly({
+      at: cfg.nightly,
+      lastRun: { get: () => (state.data.get('nightly:lastRun') as number | undefined) ?? null, set: (at) => { state.set('nightly:lastRun', at); void state.flush() } },
+      run: async () => {
+        const started = Date.now()
+        const keys = activeLocales(activity(), started)
+        console.log(`nightly: start; core data, then ${keys.length} locale(s)${keys.length ? `: ${keys.join(', ')}` : ''}`)
+        const r = await runNight(
+          {
+            refreshCore: () => refresher.refreshEverything(),
+            coreIdle: () => refresher.idle(),
+            locales: () => keys,
+            refreshPanels: (k) => extras.refreshLocale(k),
+            panelsIdle: () => extras.idle(),
+            ready: () => !translate.gate.paused(),
+            hasRoom: () => extras.nightRoom(),
+            sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+            now: Date.now,
+            log: console.log,
+          },
+          started + RUN_LIMIT_MS,
+        )
+        console.log(`nightly: done in ${Math.round((Date.now() - started) / 60_000)} min; ${r.locales} locale(s)` + (r.skipped ? `, ${r.skipped} skipped at the time limit` : ''))
+      },
+    })
+  : null
 const publicDir = join(root, 'dist')
 if (!existsSync(join(publicDir, 'index.html'))) {
   console.error(`gte-dashboard: ${publicDir}/index.html is missing; run \`npm run build\` first`)
   process.exit(1)
 }
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh })
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, onActivity })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
@@ -60,8 +96,10 @@ server.listen(cfg.port, cfg.host, () => {
     `gte-dashboard: ${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
+      `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +
       `; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`,
   )
+  void nightly?.start()
 })
 
 async function shutdown(signal: string): Promise<void> {
