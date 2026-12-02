@@ -1,0 +1,89 @@
+import http from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Project } from './projects.ts'
+import type { Refresher } from './refresher.ts'
+import type { Store } from './store.ts'
+import { buildStatus, listLocales } from './view.ts'
+
+export type ServerDeps = {
+  basePath: string
+  publicDir: string
+  projects: () => Project[]
+  store: Store
+  refresher: Refresher
+  now?: () => number
+}
+
+/** The only files the server ever reads from publicDir. */
+const STATIC: Record<string, { file: string; type: string }> = {
+  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+  '/logic.js': { file: 'logic.js', type: 'text/javascript; charset=utf-8' },
+  '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
+}
+
+const CSP = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+/** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, de/formal. */
+const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
+
+function send(res: http.ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
+  res.writeHead(status, { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers })
+  res.end(body)
+}
+const json = (res: http.ServerResponse, status: number, body: unknown) =>
+  send(res, status, JSON.stringify(body), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+const notFound = (res: http.ServerResponse) => json(res, 404, { error: 'not found' })
+
+export function createServer(d: ServerDeps): http.Server {
+  const now = d.now ?? Date.now
+
+  async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const raw = req.url ?? '/'
+    // Reject any dot segment, encoded or not, before URL parsing can normalize it away.
+    if (/(^|\/|%2f)(\.|%2e){2}(\/|%2f|$|\?)/i.test(raw)) return notFound(res)
+    const url = new URL(raw, 'http://localhost')
+    let path = url.pathname
+    if (d.basePath && path === d.basePath) {
+      return send(res, 301, '', { Location: `${d.basePath}/${url.search}` })
+    }
+    if (d.basePath && path.startsWith(`${d.basePath}/`)) path = path.slice(d.basePath.length)
+
+    if (req.method === 'GET' && path === '/api/locales') {
+      return json(res, 200, listLocales(d.projects(), d.store))
+    }
+    if (req.method === 'GET' && path === '/api/status') {
+      const key = url.searchParams.get('locale') ?? ''
+      if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
+      d.refresher.onPageView()
+      const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
+      return status ? json(res, 200, status) : json(res, 404, { error: 'unknown locale' })
+    }
+    if (req.method === 'POST' && path === '/api/refresh') {
+      const p = url.searchParams.get('path')
+      if (p === null) {
+        d.refresher.refreshAll()
+        return json(res, 202, { queued: true })
+      }
+      if (!d.projects().some((x) => x.path === p)) return json(res, 404, { error: 'unknown project' })
+      return json(res, 202, { queued: d.refresher.refreshOne(p) })
+    }
+    const s = STATIC[path]
+    if (req.method === 'GET' && s) {
+      const body = await readFile(join(d.publicDir, s.file))
+      const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'public, max-age=300' }
+      if (s.file === 'index.html') headers['Content-Security-Policy'] = CSP
+      return send(res, 200, body, headers)
+    }
+    return notFound(res)
+  }
+
+  return http.createServer((req, res) => {
+    handle(req, res).catch((err: unknown) => {
+      console.error(`server: ${req.method} ${req.url}: ${(err as Error).message}`)
+      if (!res.headersSent) json(res, 500, { error: 'internal error' })
+      else res.destroy()
+    })
+  })
+}
