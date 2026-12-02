@@ -55,7 +55,9 @@ export function createClient(deps: ClientDeps = {}): Client {
         lastEnd = now()
         if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, body }
         if (res.status === 429) {
-          return { ok: false, status: 429, error: 'HTTP 429', retryAfterMs: parseRetryAfter(res.headers.get('retry-after'), now(), Infinity) }
+          const retryAfterMs = parseRetryAfter(res.headers.get('retry-after'), now(), Infinity)
+          const detail = retryAfterMs === undefined ? 'no Retry-After' : `Retry-After ${Math.round(retryAfterMs / 1000)} s`
+          return { ok: false, status: 429, error: `HTTP 429 (${detail})`, retryAfterMs }
         }
         if (res.status < 500) return { ok: false, status: res.status, error: `HTTP ${res.status}` }
         retryAfter = parseRetryAfter(res.headers.get('retry-after'), now())

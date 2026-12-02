@@ -73,6 +73,13 @@ test('429 is not retried and returns the full Retry-After', async () => {
   assert.equal(r.ok, false)
   assert.equal(r.ok === false && r.status, 429)
   assert.equal(r.ok === false && r.retryAfterMs, 3_600_000)
+  assert.equal(r.ok === false && r.error, 'HTTP 429 (Retry-After 3600 s)')
+})
+
+test('429 without Retry-After says so', async () => {
+  const h = harness([status(429)])
+  const r = await h.client.get('u')
+  assert.equal(r.ok === false && r.error, 'HTTP 429 (no Retry-After)')
 })
 
 test('404 and 301 are not retried', async () => {
