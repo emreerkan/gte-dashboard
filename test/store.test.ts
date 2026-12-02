@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createStore } from '../src/store.ts'
@@ -46,6 +46,19 @@ test('corrupt store file starts empty', () => {
   const s = createStore(join(tmp(), 'missing', 'store.json'), (m) => logs.push(m))
   assert.equal(s.all().size, 0)
   assert.equal(logs.length, 0, 'a missing file is normal on first start')
+})
+
+test('writes are debounced; flush writes at once', async () => {
+  const file = join(tmp(), 'store.json')
+  const s = createStore(file, () => {}, { debounceMs: 200 })
+  for (let i = 0; i < 10; i++) s.saveOk(`p${i}`, sets, i)
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(existsSync(file), false, 'nothing written inside the debounce window')
+  await new Promise((r) => setTimeout(r, 300))
+  assert.equal(createStore(file).all().size, 10, 'written after the window')
+  s.saveOk('late', sets, 99)
+  await s.flush()
+  assert.equal(createStore(file).all().size, 11, 'flush does not wait for the window')
 })
 
 test('save is atomic and creates the directory', async () => {

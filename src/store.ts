@@ -28,13 +28,16 @@ function load(file: string, log: (m: string) => void): Map<string, ProjectEntry>
 
 /**
  * In-memory store of project answers, persisted to one JSON file. Writes are
+ * debounced (the file is several MB and a run saves every few seconds),
  * coalesced (at most one in flight) and atomic (temp file + rename), so a
  * crash during a write leaves the previous file intact.
  */
-export function createStore(file: string, log: (m: string) => void = console.error) {
+export function createStore(file: string, log: (m: string) => void = console.error, opts: { debounceMs?: number } = {}) {
+  const debounceMs = opts.debounceMs ?? 30_000
   const data = load(file, log)
   let dirty = false
   let writing: Promise<void> | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
 
   async function writeLoop(): Promise<void> {
     while (dirty) {
@@ -51,9 +54,17 @@ export function createStore(file: string, log: (m: string) => void = console.err
     writing = null
   }
 
+  function startWrite(): void {
+    if (timer) { clearTimeout(timer); timer = null }
+    writing ??= writeLoop()
+  }
+
   function schedule(): void {
     dirty = true
-    writing ??= writeLoop()
+    if (!timer && !writing) {
+      timer = setTimeout(startWrite, debounceMs)
+      timer.unref()
+    }
   }
 
   return {
@@ -69,6 +80,7 @@ export function createStore(file: string, log: (m: string) => void = console.err
       schedule()
     },
     async flush(): Promise<void> {
+      if (dirty) startWrite()
       while (writing) await writing
     },
   }
