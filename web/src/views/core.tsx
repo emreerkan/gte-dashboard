@@ -23,7 +23,7 @@ const COLS: { key: SortKey; label: string; num?: boolean }[] = [
 function Count({ value, href }: { value: number | null; href: string | undefined }) {
   if (value === null) return <span className="text-muted-foreground" />
   if (value === 0 || !href) return <span className="text-muted-foreground">0</span>
-  return <a className="font-medium link" href={href}>{value.toLocaleString('en')}</a>
+  return <a target="_blank" rel="noreferrer" className="font-medium link" href={href}>{value.toLocaleString('en')}</a>
 }
 
 export function CoreView({ d }: { d: Dashboard }) {
@@ -97,7 +97,7 @@ function CoreRow({ r, now, paused, onRefresh }: { r: Row; now: number; paused: b
   return (
     <TableRow>
       <TableCell className="whitespace-normal">
-        {r.links ? <a className="link" href={r.links.set}>{r.label}</a> : r.label}
+        {r.links ? <a target="_blank" rel="noreferrer" className="link" href={r.links.set}>{r.label}</a> : r.label}
       </TableCell>
       {r.state === 'ok' ? (
         <>

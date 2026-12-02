@@ -38,7 +38,7 @@ function RequestItem({ r, wpLocale, now }: { r: Request; wpLocale: string | null
   return (
     <li className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <a className="font-medium link" href={r.link}>{r.title}</a>
+        <a target="_blank" rel="noreferrer" className="font-medium link" href={r.link}>{r.title}</a>
         {r.comments === 0
           ? <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">No reply</Badge>
           : <Badge variant="secondary"><MessageSquare aria-hidden="true" />{r.comments}</Badge>}
@@ -57,7 +57,7 @@ function RequestItem({ r, wpLocale, now }: { r: Request; wpLocale: string | null
             const attention = c.waiting > 0 || c.fuzzy > 0
             return (
               <Badge key={c.label} asChild variant={attention ? 'default' : 'outline'}>
-                <a href={c.link}>{parts.join(' · ')}</a>
+                <a target="_blank" rel="noreferrer" href={c.link}>{parts.join(' · ')}</a>
               </Badge>
             )
           })}

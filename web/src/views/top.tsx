@@ -79,7 +79,7 @@ function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRo
                 const [a, b] = cells(r)
                 return (
                   <TableRow key={r.slug}>
-                    <TableCell className="whitespace-normal"><a className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
+                    <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
                     <TableCell className="text-right tabular-nums">{a}</TableCell>
                     <TableCell className="text-right tabular-nums">{b}</TableCell>
                   </TableRow>

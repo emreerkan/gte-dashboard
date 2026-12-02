@@ -43,7 +43,7 @@ export default function App() {
           {view === 'top' && <TopView d={d} />}
           {view === 'links' && <LinksView d={d} />}
           <p className="pt-4 text-xs text-muted-foreground">
-            Data from <a className="underline underline-offset-4" href="https://translate.wordpress.org/">translate.wordpress.org</a> and the <a className="underline underline-offset-4" href="https://make.wordpress.org/polyglots/">Polyglots</a> site.
+            Data from <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://translate.wordpress.org/">translate.wordpress.org</a> and the <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://make.wordpress.org/polyglots/">Polyglots</a> site.
             Waiting = suggestions to review.
           </p>
         </main>

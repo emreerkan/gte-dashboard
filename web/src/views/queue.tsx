@@ -40,7 +40,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                 <TableBody>
                   {p.data.map((c) => (
                     <TableRow key={c.slug}>
-                      <TableCell className="whitespace-normal"><a className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
+                      <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{n(c.waitingFuzzy)}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{n(c.remaining)}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.percent}%</TableCell>

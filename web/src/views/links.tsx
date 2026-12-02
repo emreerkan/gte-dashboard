@@ -33,7 +33,7 @@ export function LinksView({ d }: { d: Dashboard }) {
             <ul className="grid gap-2 sm:grid-cols-2">
               {shortcuts(key, d.status?.locale.wpLocale ?? null).map((s) => (
                 <li key={s.label}>
-                  <a className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted" href={s.href}>
+                  <a target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted" href={s.href}>
                     {s.label}<ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" />
                   </a>
                 </li>
@@ -51,14 +51,14 @@ export function LinksView({ d }: { d: Dashboard }) {
           <ul className="space-y-3">
             {TOOLS.map((t) => (
               <li key={t.name} className="text-sm">
-                <a className={`font-medium ${link}`} href={t.href}>{t.name}</a>
-                {t.extra && <span className="text-muted-foreground"> ({t.extra.map((e, i) => <span key={e.label}>{i > 0 && ', '}<a className={link} href={e.href}>{e.label}</a></span>)})</span>}
+                <a target="_blank" rel="noreferrer" className={`font-medium ${link}`} href={t.href}>{t.name}</a>
+                {t.extra && <span className="text-muted-foreground"> ({t.extra.map((e, i) => <span key={e.label}>{i > 0 && ', '}<a target="_blank" rel="noreferrer" className={link} href={e.href}>{e.label}</a></span>)})</span>}
                 <p className="text-muted-foreground">{t.text}</p>
               </li>
             ))}
           </ul>
           <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-sm">
-            {DOCS.map((x) => <a key={x.label} className={link} href={x.href}>{x.label}</a>)}
+            {DOCS.map((x) => <a target="_blank" rel="noreferrer" key={x.label} className={link} href={x.href}>{x.label}</a>)}
           </div>
         </CardContent>
       </Card>
