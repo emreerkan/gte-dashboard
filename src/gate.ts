@@ -1,21 +1,69 @@
 import { PAUSE_MS } from './config.ts'
 
+const HOUR = 3_600_000
+
+/** What a gate keeps across restarts. */
+export type GateState = { pausedUntil: number | null; lastRequestAt: number | null; spent: number[] }
+
+export type GateOptions = {
+  name: string
+  now?: () => number
+  log?: (m: string) => void
+  /** The state saved before the last restart (null or invalid: start clean). */
+  saved?: GateState | null
+  /** Called on every change; `urgent` (a new pause) means "write it now", not on the next debounce. */
+  save?: (s: GateState, urgent: boolean) => void
+}
+
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+
 /**
- * Pause state for one upstream host. After a block (429, 403, …), 5xx after retries or a
- * network failure, nothing is sent to that host for max(PAUSE_MS, Retry-After). Every
- * queue that talks to the host shares one gate.
+ * State for one upstream host, shared by every queue that talks to it:
+ * - the pause: after a block (429, 403, …), 5xx after retries or a network failure, nothing
+ *   is sent to the host for max(PAUSE_MS, Retry-After);
+ * - the time of the last request, so the client's gap also holds across a restart;
+ * - the extras budget (request times in the last hour).
+ * All three survive a restart through `saved` / `save`, so a deploy never resets a wait.
  */
-export function createGate(o: { name: string; now?: () => number; log?: (m: string) => void }) {
+export function createGate(o: GateOptions) {
   const now = o.now ?? Date.now
   const log = o.log ?? console.log
-  let until: number | null = null
+  const saved = o.saved
+  let until: number | null = isNum(saved?.pausedUntil) ? saved.pausedUntil : null
+  let last: number | null = isNum(saved?.lastRequestAt) ? saved.lastRequestAt : null
+  let spent: number[] = Array.isArray(saved?.spent) ? saved.spent.filter(isNum).sort((a, b) => a - b) : []
+  const prune = () => {
+    while (spent.length > 0 && spent[0] <= now() - HOUR) spent.shift()
+  }
+  const state = (): GateState => {
+    prune()
+    return { pausedUntil: until, lastRequestAt: last, spent: spent.slice() }
+  }
+  const save = (urgent: boolean) => o.save?.(state(), urgent)
   return {
     paused: (): boolean => until !== null && now() < until,
     pausedUntil: (): number | null => (until !== null && now() < until ? until : null),
     pause(retryAfterMs?: number): void {
       until = now() + Math.max(PAUSE_MS, retryAfterMs ?? 0)
       log(`${o.name}: paused until ${new Date(until).toISOString()}`)
+      save(true)
     },
+    lastRequestAt: (): number | null => last,
+    /** A request to the host ended at `at`. */
+    noteRequest(at: number): void {
+      last = at
+      save(false)
+    },
+    /** Counts one extras request against the hourly budget. */
+    spend(): void {
+      spent.push(now())
+      save(false)
+    },
+    spentLastHour(): number {
+      prune()
+      return spent.length
+    },
+    state,
   }
 }
 

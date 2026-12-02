@@ -38,7 +38,9 @@ refreshes one project if it is older than 2 minutes.
 
 Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`. A 429
 is not retried: all requests pause for 15 minutes or `Retry-After`, whichever is
-longer. 401/403/407/451 and a non-JSON answer pause the same way. 5xx is retried
+longer. 401/403/407/451 and a non-JSON answer pause the same way. A restart (a deploy) keeps the
+pause, the gap after the last request and the hourly budget, and continues an unfinished
+refresh run unless the host is paused. 5xx is retried
 after 10/30/90 s, then pauses. The request rate has a fixed ceiling
 (60 s / `GAP_MS` per minute while a run is active), whatever the traffic.
 
@@ -80,7 +82,7 @@ Environment:
 |---|---|---|
 | `PORT` | `3030` | |
 | `HOST` | `127.0.0.1` | |
-| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project) and `extras.json` (locale panels) |
+| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 

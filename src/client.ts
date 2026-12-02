@@ -29,13 +29,26 @@ function parseRetryAfter(value: string | null, nowMs: number, cap = RETRY_AFTER_
  * pauses all requests at least that long. After MAX_NETWORK_FAILURES
  * consecutive network failures every call fails fast (breaker).
  */
-export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number; name?: string } = {}): Client {
+export type ClientOptions = {
+  gapMs?: number
+  name?: string
+  /** End of the last request before a restart: the gap counts from it. */
+  lastRequestAt?: number | null
+  /** Called with the end time of every request (to save it). */
+  onRequestEnd?: (at: number) => void
+}
+
+export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): Client {
   const gapMs = Math.max(GAP_MS, opts.gapMs ?? GAP_MS)
   const name = opts.name ?? 'translate.wordpress.org'
   const doFetch = deps.fetch ?? ((input: string, init?: RequestInit) => globalThis.fetch(input, init))
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const now = deps.now ?? Date.now
-  let lastEnd = Number.NEGATIVE_INFINITY
+  let lastEnd = opts.lastRequestAt ?? Number.NEGATIVE_INFINITY
+  const ended = () => {
+    lastEnd = now()
+    opts.onRequestEnd?.(lastEnd)
+  }
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()
 
@@ -54,7 +67,7 @@ export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number; name
         const res = await doFetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) })
         networkFailures = 0
         const body = await res.text()
-        lastEnd = now()
+        ended()
         if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, body }
         if (res.status === 429) {
           const retryAfterMs = parseRetryAfter(res.headers.get('retry-after'), now(), Infinity)
@@ -65,7 +78,7 @@ export function createClient(deps: ClientDeps = {}, opts: { gapMs?: number; name
         retryAfter = parseRetryAfter(res.headers.get('retry-after'), now())
         last = { ok: false, status: res.status, error: `HTTP ${res.status} after ${ATTEMPTS} attempts`, retryAfterMs: retryAfter }
       } catch (err) {
-        lastEnd = now()
+        ended()
         networkFailures++
         last = { ok: false, error: `${err instanceof Error ? err.message : String(err)} after ${ATTEMPTS} attempts` }
       }

@@ -170,3 +170,19 @@ test('budget: at most 120 fetches per host per rolling hour', async () => {
   await g.x.idle()
   assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 121, 'the window moves on')
 })
+
+test('budget survives a restart: spends saved in the gate count', async () => {
+  let t = T0
+  const urls: string[] = []
+  const get = async (url: string) => { urls.push(url); return defaultRespond(url) }
+  const opts = { now: () => t, log: () => {} }
+  const full = { pausedUntil: null, lastRequestAt: null, spent: Array.from({ length: 120 }, (_, i) => T0 - i * 1000) }
+  const tGate = createGate({ name: 'translate', ...opts, saved: full })
+  const mGate = createGate({ name: 'make', ...opts, saved: full })
+  const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
+  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: () => TR, ...opts })
+  x.refresh('tr', 'requests')
+  x.refresh('tr', 'stats:plugins')
+  await x.idle()
+  assert.equal(urls.length, 0)
+})

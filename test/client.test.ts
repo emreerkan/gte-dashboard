@@ -120,3 +120,14 @@ test('gapMs option slows the pace', async () => {
   await client.get('b')
   assert.ok(starts[1] >= 10_100, `second start ${starts[1]}`)
 })
+
+test('the gap also holds across a restart: lastRequestAt from saved state; each request end is reported', async () => {
+  let t = 50_000
+  const sleeps: number[] = []
+  const ends: number[] = []
+  const fetch = (async () => { t += 100; return ok() }) as unknown as typeof globalThis.fetch
+  const client = createClient({ fetch, sleep: async (ms) => { sleeps.push(ms); t += ms }, now: () => t }, { lastRequestAt: 48_000, onRequestEnd: (at) => ends.push(at) })
+  await client.get('https://example.test/a/')
+  assert.deepEqual(sleeps, [1000], 'GAP_MS 3000 counted from the request before the restart')
+  assert.deepEqual(ends, [51_100])
+})

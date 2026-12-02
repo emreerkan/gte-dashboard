@@ -66,7 +66,6 @@ type Task = { id: string; run: () => Promise<boolean> }
 /** One serial queue per host; a task id is queued at most once. */
 function createRunner(host: Host, now: () => number, log: (m: string) => void, name: string) {
   const queue: Task[] = []
-  const spent: number[] = []
   let current: string | null = null
   let running: Promise<void> | null = null
 
@@ -74,8 +73,8 @@ function createRunner(host: Host, now: () => number, log: (m: string) => void, n
     await Promise.resolve()
     try {
       while (queue.length > 0 && !host.gate.paused()) {
-        while (spent.length > 0 && spent[0] <= now() - HOUR) spent.shift()
-        if (spent.length >= BUDGET_PER_HOUR) {
+        // The budget lives in the host's gate, so it survives a restart.
+        if (host.gate.spentLastHour() >= BUDGET_PER_HOUR) {
           log(`extras: ${name} budget of ${BUDGET_PER_HOUR}/h used; ${queue.length} source(s) stay old`)
           queue.length = 0
           break
@@ -102,7 +101,7 @@ function createRunner(host: Host, now: () => number, log: (m: string) => void, n
     },
     /** Counts one upstream request against the budget. */
     spend(): void {
-      spent.push(now())
+      host.gate.spend()
     },
     has: (id: string) => id === current || queue.some((q) => q.id === id),
     busy: (prefix: string) => (current?.startsWith(prefix) ?? false) || queue.some((q) => q.id.startsWith(prefix)),

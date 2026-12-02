@@ -269,3 +269,30 @@ test('progress: done, total, current and queue; ETA from gap + 0.5 s, then the r
   assert.deepEqual(seen[1], { done: 1, total: 3, current: 'b', queue: ['c'], etaMs: 2 * 9500 - 3500 })
   assert.equal(h.r.state().progress, null)
 })
+
+test('pending() and resume(): a run cut by a restart continues; button paths keep the cache bypass', async () => {
+  const h = setup(['a', 'b', 'c', 'd'])
+  h.r.onPageView()
+  h.r.refreshOne('d')
+  const saved = h.r.pending()
+  assert.deepEqual(saved, { paths: ['d', 'a', 'b', 'c'], bust: ['d'] })
+  await h.r.idle()
+  const g = setup(['a', 'b', 'c', 'd'])
+  g.store.saveOk('b', [], T0 - 1 * MIN) // refreshed in the meantime
+  g.r.resume({ paths: [...saved.paths, 'gone'], bust: saved.bust })
+  await g.r.idle()
+  assert.deepEqual(g.fetched(), ['d', 'a', 'c'])
+  assert.match(g.urls[0], /\?_=\d+$/)
+  assert.doesNotMatch(g.urls[1], /\?_=/)
+})
+
+test('resume() sends nothing while the host is paused', async () => {
+  const { createGate } = await import('../src/gate.ts')
+  const gate = createGate({ name: 'h', now: () => T0, log: () => {}, saved: { pausedUntil: T0 + 10 * MIN, lastRequestAt: null, spent: [] } })
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
+  let calls = 0
+  const r = createRefresher({ get: async () => { calls++; return { ok: true, status: 200, body: answer } }, store, projects: () => [{ path: 'a', label: 'a' }], now: () => T0, log: () => {}, gate })
+  r.resume({ paths: ['a'], bust: [] })
+  await r.idle()
+  assert.equal(calls, 0)
+})

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from './client.ts'
 import { createExtras, type ExtrasEntry } from './extras.ts'
-import { createGate } from './gate.ts'
+import { createGate, type GateState } from './gate.ts'
 import { env } from './config.ts'
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
@@ -15,12 +15,31 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const cfg = env()
 const projects = loadProjects(join(root, 'projects.yaml'))
 const store = createStore(join(cfg.dataDir, 'store.json'))
-const client = createClient({}, { gapMs: cfg.gapMs })
+// Pauses, last request times, the extras budget and an unfinished refresh run survive a restart.
+type Pending = { paths: string[]; bust: string[] }
+const state = createJsonMap<unknown>(join(cfg.dataDir, 'state.json'), 'state')
+function host(name: string, gapMs?: number) {
+  const key = `gate:${name}`
+  const gate = createGate({
+    name,
+    saved: state.data.get(key) as GateState | undefined,
+    save: (s, urgent) => {
+      state.set(key, s)
+      if (urgent) void state.flush()
+    },
+  })
+  const client = createClient({}, { name, gapMs, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
+  return { get: client.get, gate }
+}
 // One gate per host: a 429 on translate.wordpress.org stops the project refresh and the extras.
-const translate = { get: client.get, gate: createGate({ name: 'translate.wordpress.org' }) }
-const makeClient = createClient({}, { name: 'make.wordpress.org' })
-const make = { get: makeClient.get, gate: createGate({ name: 'make.wordpress.org' }) }
+const translate = host('translate.wordpress.org', cfg.gapMs)
+const make = host('make.wordpress.org')
 const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs })
+const saved = state.data.get('refresh:pending') as Pending | undefined
+if (saved && Array.isArray(saved.paths) && Array.isArray(saved.bust)) refresher.resume(saved)
+const resumed = refresher.pending().paths.length
+// Used once: after a crash, an old saved run must not start again.
+state.set('refresh:pending', { paths: [], bust: [] })
 const extrasMap = createJsonMap<ExtrasEntry>(join(cfg.dataDir, 'extras.json'), 'entries')
 const extras = createExtras({
   translate,
@@ -36,13 +55,20 @@ if (!existsSync(join(publicDir, 'index.html'))) {
 const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras })
 
 server.listen(cfg.port, cfg.host, () => {
-  console.log(`gte-dashboard: ${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`)
+  const paused = translate.gate.pausedUntil()
+  console.log(
+    `gte-dashboard: ${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests` +
+      (resumed ? `, resuming a run of ${resumed}` : '') +
+      (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
+      `; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`,
+  )
 })
 
 async function shutdown(signal: string): Promise<void> {
   console.log(`gte-dashboard: ${signal}, shutting down`)
   server.close()
-  await Promise.all([store.flush(), extrasMap.flush()])
+  state.set('refresh:pending', refresher.pending())
+  await Promise.all([store.flush(), extrasMap.flush(), state.flush()])
   process.exit(0)
 }
 process.on('SIGTERM', () => void shutdown('SIGTERM'))

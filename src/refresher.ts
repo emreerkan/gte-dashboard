@@ -163,6 +163,21 @@ export function createRefresher(o: RefresherOptions) {
       start()
       return true
     },
+    /** Paths still to fetch (current first) and those that bypass the cache: saved at shutdown. */
+    pending(): { paths: string[]; bust: string[] } {
+      const paths = [...(current ? [current] : []), ...queue]
+      return { paths, bust: paths.filter((p) => bust.has(p)) }
+    },
+    /** After a restart: continue the saved run, minus unknown paths and those refreshed since. */
+    resume(saved: { paths: string[]; bust: string[] }): void {
+      if (paused()) return
+      const known = new Set(o.projects().map((p) => p.path))
+      const paths = saved.paths.filter((p) => known.has(p) && olderThan(p, MIN_AGE_MS) && !isQueued(p))
+      if (paths.length === 0) return
+      for (const p of saved.bust) if (paths.includes(p)) bust.add(p)
+      queue.push(...paths)
+      start()
+    },
     state(): { running: boolean; queued: number; pausedUntil: number | null; progress: Progress | null } {
       return { running: running !== null, queued: queue.length, pausedUntil: gate.pausedUntil(), progress: progress() }
     },
