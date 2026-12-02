@@ -18,12 +18,15 @@ one-click links into translate.wordpress.org.
 - Locale shortcuts (glossary, discussions, consistency, team page, …) and a list of
   editor tools.
 - A sidebar per section with counts; an overview with one card per section.
+- **My list**: each person can hide the projects they do not work on (per locale, kept in
+  the browser only). Hidden projects leave the table and every count.
+- The page opens the last locale used in this browser when the URL has none.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 
 ## How data is fetched
 
-There is no cron, and neither loading nor using the page fetches anything upstream. Core
+Apart from the night run (below), neither loading nor using the page fetches anything upstream. Core
 data refreshes when a person presses **Refresh core data**: the server refreshes the
 default view (no release branch, or one of the latest three) if it is older than 2 minutes,
 and the old release branches if they are older than 24 hours (their originals do not

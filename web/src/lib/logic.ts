@@ -178,3 +178,23 @@ export function coreOldest(rows: { path: string; fetchedAt: number | null }[]): 
     .filter((x): x is number => x !== null)
   return t.length ? Math.min(...t) : null
 }
+
+/** A person's hidden projects per locale key, kept in this browser only. */
+export type HiddenMap = Record<string, string[]>
+
+/** The hidden paths of one locale; stored data in a bad shape gives none. */
+export function hiddenFor(stored: unknown, key: string): string[] {
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return []
+  const v = (stored as Record<string, unknown>)[key]
+  return Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string') : []
+}
+
+/** Hide a shown path or show a hidden one, for one locale; a locale with nothing hidden is dropped. */
+export function toggleHidden(stored: unknown, key: string, path: string): HiddenMap {
+  const base: HiddenMap = stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...(stored as HiddenMap) } : {}
+  const now = hiddenFor(base, key)
+  const next = now.includes(path) ? now.filter((p) => p !== path) : [...now, path].sort()
+  if (next.length) base[key] = next
+  else delete base[key]
+  return base
+}

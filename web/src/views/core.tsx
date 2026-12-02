@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDown, ArrowUp, Clock, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,9 +29,12 @@ function Count({ value, href }: { value: number | null; href: string | undefined
 export function CoreView({ d }: { d: Dashboard }) {
   const { ui, status } = d
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'work', dir: 'desc' })
+  const [editing, setEditing] = useState(false)
   if (!status) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
-  const x = derive(status, null, ui.branches, ui.order)
-  const rows = sortRows(filterRows(x.rows, ui.tab), sort.key, sort.dir)
+  const x = derive(status, null, ui.branches, ui.order, d.hidden)
+  // While editing the list, hidden projects stay in the table (dimmed) so they can be shown again.
+  const rows = sortRows(filterRows(editing ? x.shown : x.rows, ui.tab), sort.key, sort.dir)
+  const hiddenSet = new Set(d.hidden)
   const unknown = unknownNote(x.rows)
   const now = d.now()
   const paused = Boolean(status.pausedUntil)
@@ -53,19 +56,32 @@ export function CoreView({ d }: { d: Dashboard }) {
               <TabsTrigger value="all">All ({x.tabs.all})</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>Branches</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <Button size="sm" variant={editing ? 'default' : 'outline'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
+              {editing ? <Check aria-hidden="true" /> : <ListChecks aria-hidden="true" />}
+              {editing ? 'Done' : 'Edit my list'}
+            </Button>
+            <span className="ml-2">Branches</span>
             <ToggleGroup type="single" variant="outline" size="sm" value={ui.branches} onValueChange={(v) => v && d.update({ branches: v as 'latest' | 'all' })}>
               <ToggleGroupItem value="latest">Latest 3</ToggleGroupItem>
               <ToggleGroupItem value="all">All</ToggleGroupItem>
             </ToggleGroup>
           </div>
         </div>
+        {editing ? (
+          <p className="text-sm text-muted-foreground">Hide the projects you do not work on. They leave the table and the counts. Your list is kept in this browser only, per locale.</p>
+        ) : x.hidden > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {x.hidden} project{x.hidden === 1 ? '' : 's'} hidden by your list.{' '}
+            <button type="button" className="link" onClick={() => setEditing(true)}>Edit my list</button>
+          </p>
+        )}
         {unknown && ui.tab !== 'all' && <p className="text-sm text-amber-700 dark:text-amber-400">{unknown}</p>}
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
+                {editing && <TableHead className="w-10"><span className="sr-only">Show</span></TableHead>}
                 {COLS.map((c) => (
                   <TableHead key={c.key} className={c.num ? 'text-right' : ''} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                     <button type="button" className="inline-flex items-center gap-1 font-medium" onClick={() => onSort(c.key)}>
@@ -78,7 +94,10 @@ export function CoreView({ d }: { d: Dashboard }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r) => <CoreRow key={r.path} r={r} now={now} paused={paused} onRefresh={() => d.refreshProject(r.path)} />)}
+              {rows.map((r) => (
+                <CoreRow key={r.path} r={r} now={now} paused={paused} onRefresh={() => d.refreshProject(r.path)}
+                  edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} />
+              ))}
             </TableBody>
           </Table>
         </div>
@@ -92,10 +111,17 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, onRefresh }: { r: Row; now: number; paused: boolean; onRefresh: () => void }) {
+function CoreRow({ r, now, paused, onRefresh, edit }: { r: Row; now: number; paused: boolean; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= MIN_AGE_MS
   return (
-    <TableRow>
+    <TableRow className={edit?.hidden ? 'opacity-50' : undefined}>
+      {edit && (
+        <TableCell className="w-10">
+          <Button size="icon-sm" variant="ghost" aria-pressed={!edit.hidden} aria-label={`${edit.hidden ? 'Show' : 'Hide'} ${r.label}`} title={edit.hidden ? 'Hidden: show it again' : 'Shown: hide it'} onClick={edit.toggle}>
+            {edit.hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
+        </TableCell>
+      )}
       <TableCell className="whitespace-normal">
         {r.links ? <a target="_blank" rel="noreferrer" className="link" href={r.links.set}>{r.label}</a> : r.label}
       </TableCell>

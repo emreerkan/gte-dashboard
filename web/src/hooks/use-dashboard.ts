@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { latestOnly, startLocale, viewDue, type Tab } from '@/lib/logic'
+import { hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -19,6 +19,15 @@ const storedLocale = {
   get(): string | null { try { return localStorage.getItem(LOCALE_KEY) } catch { return null } },
   set(v: string): void { try { localStorage.setItem(LOCALE_KEY, v) } catch { /* not kept */ } },
   clear(v: string): void { try { if (localStorage.getItem(LOCALE_KEY) === v) localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to clear */ } },
+}
+
+/** The person's hidden projects per locale (their personal list); this browser only. */
+const HIDDEN_KEY = 'gte-dashboard:hidden'
+function readHidden(): unknown {
+  try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? 'null') } catch { return null }
+}
+function writeHidden(v: HiddenMap): void {
+  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(v)) } catch { /* not kept */ }
 }
 
 export type UiState = { locale: string | null; view: View; tab: Tab; branches: 'latest' | 'all'; order: Order }
@@ -59,6 +68,7 @@ export function useDashboard() {
   const [extras, setExtras] = useState<Extras | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [skew, setSkew] = useState(0)
+  const [hiddenAll, setHiddenAll] = useState<unknown>(readHidden)
   const [, setTick] = useState(0)
 
   const statusReq = useRef(latestOnly())
@@ -180,6 +190,23 @@ export function useDashboard() {
     }
   }, [loadStatus, loadExtras])
 
+  // Another tab changed the list.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === HIDDEN_KEY) setHiddenAll(readHidden()) }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  const toggleProject = useCallback((path: string) => {
+    const key = localeRef.current
+    if (!key) return
+    setHiddenAll((prev: unknown) => {
+      const next = toggleHidden(prev, key, path)
+      writeHidden(next)
+      return next
+    })
+  }, [])
+
   const refreshPanel = useCallback(async (source: Source) => {
     const key = localeRef.current
     if (!key) return
@@ -197,7 +224,9 @@ export function useDashboard() {
     statusTimer.current = window.setTimeout(loadStatus, 4000)
   }, [loadStatus])
 
-  return { ui, update, locales, status, extras, error, now: () => Date.now() + skew, refreshPanel, refreshAll, refreshProject }
+  const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
+
+  return { ui, update, locales, status, extras, error, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

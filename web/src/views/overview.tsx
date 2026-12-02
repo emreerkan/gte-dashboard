@@ -20,7 +20,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
       </Card>
     )
   }
-  const x = derive(status, extras, ui.branches, ui.order)
+  const x = derive(status, extras, ui.branches, ui.order, d.hidden)
   const now = d.now()
   const oldest = coreOldest(status?.rows ?? [])
   const coreFoot = oldest === null ? 'No data yet' : `Updated ${formatAge(now - oldest)} ago${now - oldest > CORE_MAX_AGE_MS ? ' · old' : ''}`

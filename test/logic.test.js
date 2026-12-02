@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { derive } from '../web/src/lib/derive.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -160,4 +161,32 @@ test('coreOldest: oldest fetch time in the default view (old branches refresh on
   ]
   assert.equal(coreOldest(rows), 200)
   assert.equal(coreOldest([{ path: 'wp/dev', fetchedAt: null }]), null)
+})
+
+test('hiddenFor: the hidden paths of one locale; bad stored data gives none', () => {
+  assert.deepEqual(hiddenFor({ sv: ['meta/wordcamp'], tr: ['wp/dev/cc'] }, 'sv'), ['meta/wordcamp'])
+  assert.deepEqual(hiddenFor({ sv: ['meta/wordcamp'] }, 'tr'), [])
+  for (const bad of [null, 'x', [], { sv: 'meta/wordcamp' }, { sv: [1, 'meta/wordcamp'] }]) {
+    assert.deepEqual(hiddenFor(bad, 'sv'), Array.isArray(bad?.sv) ? ['meta/wordcamp'] : [], JSON.stringify(bad))
+  }
+})
+
+test('toggleHidden: adds or removes one path for one locale, drops empty locales, keeps the others', () => {
+  const a = toggleHidden({ tr: ['wp/dev/cc'] }, 'sv', 'meta/wordcamp')
+  assert.deepEqual(a, { tr: ['wp/dev/cc'], sv: ['meta/wordcamp'] })
+  const b = toggleHidden(a, 'sv', 'meta/openverse')
+  assert.deepEqual(b.sv, ['meta/openverse', 'meta/wordcamp'])
+  assert.deepEqual(toggleHidden(toggleHidden(b, 'sv', 'meta/openverse'), 'sv', 'meta/wordcamp'), { tr: ['wp/dev/cc'] })
+  assert.deepEqual(toggleHidden(null, 'sv', 'meta/wordcamp'), { sv: ['meta/wordcamp'] })
+})
+
+test('derive leaves hidden projects out of the rows and the counts', () => {
+  const row = (path, waiting) => ({ path, label: path, state: 'ok', percent: 90, waiting, untranslated: 0, fuzzy: 0, needsReview: waiting > 0, needsTranslation: false })
+  const status = { rows: [row('meta/wordcamp', 5), row('meta/forums', 2), row('wp/dev', 0)] }
+  const all = derive(status, null, 'all', 'most')
+  const mine = derive(status, null, 'all', 'most', ['meta/wordcamp'])
+  assert.equal(all.tabs.work, 2)
+  assert.equal(mine.tabs.work, 1)
+  assert.deepEqual(mine.rows.map((r) => r.path), ['meta/forums', 'wp/dev'])
+  assert.equal(mine.hidden, 1)
 })

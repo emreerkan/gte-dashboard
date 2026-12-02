@@ -17,7 +17,7 @@ type Item = { view: View; label: string; icon: ReactNode; badge?: string | null;
 
 export function AppSidebar({ d }: { d: Dashboard }) {
   const { ui, status, extras } = d
-  const x = derive(status, extras, ui.branches, ui.order)
+  const x = derive(status, extras, ui.branches, ui.order, d.hidden)
   const items: Item[] = [
     { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
     { view: 'core', label: 'Projects', icon: <Gauge />, badge: status ? String(x.tabs.work) : null, alert: x.tabs.work > 0 },
