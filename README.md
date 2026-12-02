@@ -44,7 +44,7 @@ after 10/30/90 s, then pauses. The request rate has a fixed ceiling
 
 translate.wordpress.org publishes no rate limit for its API. Measured: from a
 residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request at
-a 3 s gap got a 429; 5 s and 10 s caused none. Answers from the edge cache count
+a 3 s gap got a 429 at request 8, a 5 s gap at request 34, and a 10 s gap caused none over a full run. Answers from the edge cache count
 toward the limit too (the 429 comes before the cache), so reading through the cache
 does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 
