@@ -17,6 +17,7 @@ one-click links into translate.wordpress.org.
   close to it, which have suggestions waiting, and the change over 7 days.
 - Locale shortcuts (glossary, discussions, consistency, team page, …) and a list of
   editor tools.
+- A sidebar per section with counts; an overview with one card per section.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 
@@ -44,24 +45,30 @@ residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request a
 a 3 s gap got a 429, and a 10 s gap caused none over a full run. Raise `GAP_MS` if
 your host gets 429s.
 
-The locale panels use the same trigger and the same pause. Their sources are the
-Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API), refreshed
-after 15 minutes (requests), 1 hour (waiting lists, project counts) or 6 hours (top
-500). At most 120 of these requests per host per hour. A page whose markup changed
-shows "source changed" and keeps the old data. Design:
+The locale panels (requests, plugin and theme queues, top 500) never refresh by
+themselves: each panel shows its data age, is marked "Old" after 15 minutes
+(requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
+refreshes only that panel (not again within 2 minutes). Their sources are the
+Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they
+share the pause with the project refresh, and at most 120 of these requests per
+host per hour are sent. A page whose markup changed shows "source changed" and
+keeps the old data. Design:
 [`docs/superpowers/specs/2026-12-02-locale-extras.md`](docs/superpowers/specs/2026-12-02-locale-extras.md).
 
 Background and measurements: [`SPIKE.md`](SPIKE.md).
 
 ## Run
 
-Requires Node 24 or newer (TypeScript runs natively; no build step, no runtime
-dependencies).
+Requires Node 24 or newer. The server runs TypeScript natively and has no runtime
+dependencies. The page (`web/`) is React + Vite + Tailwind + [shadcn/ui](https://ui.shadcn.com),
+built to `dist/`, which the server serves.
 
 ```sh
-npm install        # dev tools only (typescript for npm run typecheck)
+npm install && npm --prefix web install
+npm run build      # web/ -> dist/
 npm test
 npm start          # http://127.0.0.1:3030/gte-dashboard/
+npm run dev:web    # page with hot reload on :5173; API calls go to npm start on :3030
 ```
 
 Environment:
@@ -92,5 +99,6 @@ wrong.
 ## Deploy
 
 A Node process behind a reverse proxy. See [`deploy/`](deploy/) for an example
-systemd unit and proxy configs. Copy the repository (without `data/` and
-`node_modules/`) to the server, create the service user, enable the unit.
+systemd unit and proxy configs. Run `npm run build`, then copy the repository
+without `data/`, `node_modules/` and `web/` (the server needs `dist/`, `src/` and
+`projects.yaml`) to the server, create the service user, enable the unit.

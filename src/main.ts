@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from './client.ts'
@@ -27,7 +28,12 @@ const extras = createExtras({
   map: extrasMap,
   locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
 })
-const server = createServer({ basePath: cfg.basePath, publicDir: join(root, 'public'), projects: () => projects, store, refresher, extras })
+const publicDir = join(root, 'dist')
+if (!existsSync(join(publicDir, 'index.html'))) {
+  console.error(`gte-dashboard: ${publicDir}/index.html is missing; run \`npm run build\` first`)
+  process.exit(1)
+}
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras })
 
 server.listen(cfg.port, cfg.host, () => {
   console.log(`gte-dashboard: ${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests; listening on http://${cfg.host}:${cfg.port}${cfg.basePath}/`)

@@ -37,18 +37,40 @@ function setup(respond: Respond = defaultRespond) {
   return { x, urls, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
 }
 
-test('unknown locale queues nothing', async () => {
+const ALL = ['requests', 'waiting:plugins:most', 'waiting:plugins:oldest', 'waiting:themes:most', 'waiting:themes:oldest', 'stats:plugins', 'stats:themes'] as const
+async function loadAll(h: ReturnType<typeof setup>) {
+  for (const s of ALL) h.x.refresh('tr', s)
+  await h.x.idle()
+}
+
+test('unknown locale or source queues nothing', async () => {
   const h = setup()
-  assert.equal(h.x.onView('xx'), false)
+  assert.equal(h.x.refresh('xx', 'requests'), 'unknown')
+  assert.equal(h.x.refresh('tr', 'nope' as never), 'unknown')
   await h.x.idle()
   assert.deepEqual(h.urls, [])
   assert.equal(h.x.view('xx'), null)
 })
 
-test('a view fetches every source once, and the projects named in open requests', async () => {
+test('nothing is fetched until a panel is refreshed; then only that panel', async () => {
   const h = setup()
-  assert.equal(h.x.onView('tr'), true)
+  const v = h.x.view('tr')!
+  assert.equal(v.waiting.plugins.most.data, null)
+  assert.equal(v.waiting.plugins.most.maxAge, 3_600_000)
+  assert.equal(h.urls.length, 0)
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'queued')
+  assert.equal(h.x.view('tr')!.waiting.plugins.most.pending, true)
   await h.x.idle()
+  assert.deepEqual(h.urls, ['https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy'])
+  assert.equal(h.x.view('tr')!.waiting.plugins.most.pending, false)
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'fresh', 'a second press within 2 min does nothing')
+  h.clock.set(T0 + 3 * 60_000)
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'queued')
+})
+
+test('every source has its URL; requests also refresh the counts of their plugins', async () => {
+  const h = setup()
+  await loadAll(h)
   const u = new Set(h.urls)
   for (const want of [
     'https://make.wordpress.org/polyglots/tag/tr_TR/feed/?resolved=unresolved',
@@ -64,18 +86,11 @@ test('a view fetches every source once, and the projects named in open requests'
     'https://translate.wordpress.org/api/projects/wp-plugins/taxten-fatura-entegratoru/dev-readme/',
   ]) assert.ok(u.has(want), `missing ${want}\n${h.urls.join('\n')}`)
   assert.equal(h.urls.length, u.size, 'no URL twice')
-
-  const before = h.urls.length
-  h.clock.set(T0 + 10 * 60_000)
-  h.x.onView('tr')
-  await h.x.idle()
-  assert.equal(h.urls.length, before, 'nothing is old after 10 min')
 })
 
 test('view joins open requests with the project counts for the locale', async () => {
   const h = setup()
-  h.x.onView('tr')
-  await h.x.idle()
+  await loadAll(h)
   const v = h.x.view('tr')!
   assert.equal(v.requests!.data!.length, 4)
   const first = v.requests!.data![0]
@@ -92,8 +107,7 @@ test('view joins open requests with the project counts for the locale', async ()
 
 test('top 500 summary: language pack counts, near list, waiting list', async () => {
   const h = setup()
-  h.x.onView('tr')
-  await h.x.idle()
+  await loadAll(h)
   const top = h.x.view('tr')!.top.plugins.data!
   assert.equal(top.total, 40)
   assert.ok(top.at90 >= top.at100)
@@ -107,7 +121,7 @@ test('top 500 summary: language pack counts, near list, waiting list', async () 
 test('top 500 change against the snapshot of 7 or more days ago', async () => {
   const h = setup()
   h.map.set('history:tr:plugins', { data: [{ day: '2026-11-24', at90: 3, at100: 1, total: 40 }], fetchedAt: T0 - 8 * DAY, error: null, errorAt: null })
-  h.x.onView('tr')
+  h.x.refresh('tr', 'stats:plugins')
   await h.x.idle()
   const top = h.x.view('tr')!.top.plugins.data!
   assert.deepEqual(top.change, { since: '2026-11-24', at90: top.at90 - 3 })
@@ -117,22 +131,22 @@ test('top 500 change against the snapshot of 7 or more days ago', async () => {
 
 test('a 429 from translate.wordpress.org pauses that host only', async () => {
   const h = setup((url) => (url.includes('translate.wordpress.org') ? { ok: false, status: 429, error: 'HTTP 429' } : defaultRespond(url)))
-  h.x.onView('tr')
-  await h.x.idle()
+  await loadAll(h)
   assert.equal(h.urls.filter((u) => u.includes('translate.wordpress.org')).length, 1, 'queue dropped after the 429')
   assert.ok(h.tGate.paused())
   assert.ok(!h.mGate.paused())
   assert.equal(h.x.view('tr')!.requests!.data!.length, 4)
+  assert.equal(h.x.refresh('tr', 'stats:plugins'), 'paused')
 })
 
 test('markup the parser does not know is recorded as "source changed"; old data stays', async () => {
   let broken = false
   const h = setup((url) => (broken && url.includes('/stats/') ? ok('<html>new design</html>') : defaultRespond(url)))
-  h.x.onView('tr')
+  h.x.refresh('tr', 'stats:plugins')
   await h.x.idle()
   broken = true
   h.clock.set(T0 + 7 * HOUR)
-  h.x.onView('tr')
+  h.x.refresh('tr', 'stats:plugins')
   await h.x.idle()
   const p = h.x.view('tr')!.top.plugins
   assert.equal(p.error, 'source changed')
@@ -144,14 +158,15 @@ test('budget: at most 120 fetches per host per rolling hour', async () => {
   const g = setup()
   for (let i = 0; i < 200; i++) {
     g.map.data.clear() // every source is old again
-    g.x.onView('tr')
+    g.x.refresh('tr', 'requests')
+    g.x.refresh('tr', 'stats:plugins')
     await g.x.idle()
   }
   assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 120)
   assert.equal(g.urls.filter((u) => u.includes('translate.wordpress.org')).length, 120)
   g.clock.set(T0 + HOUR + 1)
   g.map.data.clear()
-  g.x.onView('tr')
+  g.x.refresh('tr', 'requests')
   await g.x.idle()
   assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 121, 'the window moves on')
 })

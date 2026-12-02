@@ -1,11 +1,24 @@
-// Pure helpers for the dashboard page. No DOM access; tested in test/logic.test.js.
+// Pure helpers for the dashboard page. No DOM, no React; tested in test/logic.test.js.
 
-/** @typedef {'work' | 'review' | 'translate' | 'all'} Tab */
+export type Tab = 'work' | 'review' | 'translate' | 'all'
+export type SortKey = 'work' | 'label' | 'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'age'
+export type RowLike = {
+  path: string
+  label: string
+  state: 'ok' | 'no-set' | 'loading' | 'error'
+  percent: number | null
+  waiting: number | null
+  untranslated: number | null
+  fuzzy: number | null
+  fetchedAt: number | null
+  needsReview: boolean
+  needsTranslation: boolean
+}
+export type ProjectRef = { type: 'plugins' | 'themes'; slug: string }
 
-const hasData = (row) => row.state === 'ok'
+const hasData = (row: RowLike) => row.state === 'ok'
 
-/** @param {Tab} tab */
-export function filterRows(rows, tab) {
+export function filterRows<R extends RowLike>(rows: R[], tab: Tab): R[] {
   switch (tab) {
     case 'review': return rows.filter((r) => r.needsReview)
     case 'translate': return rows.filter((r) => r.needsTranslation)
@@ -14,7 +27,7 @@ export function filterRows(rows, tab) {
   }
 }
 
-export function countTabs(rows) {
+export function countTabs(rows: RowLike[]): Record<Tab, number> {
   return {
     work: filterRows(rows, 'work').length,
     review: filterRows(rows, 'review').length,
@@ -23,12 +36,11 @@ export function countTabs(rows) {
   }
 }
 
-const VALUE = {
-  label: (r) => r.label,
-  percent: (r) => r.percent,
-  waiting: (r) => r.waiting,
-  untranslated: (r) => r.untranslated,
-  fuzzy: (r) => r.fuzzy,
+const VALUE: Record<'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'age', (r: RowLike) => number> = {
+  percent: (r) => r.percent ?? 0,
+  waiting: (r) => r.waiting ?? 0,
+  untranslated: (r) => r.untranslated ?? 0,
+  fuzzy: (r) => r.fuzzy ?? 0,
   // Larger age = older = smaller fetchedAt.
   age: (r) => (r.fetchedAt === null ? Infinity : -r.fetchedAt),
 }
@@ -36,45 +48,43 @@ const VALUE = {
 /**
  * Returns a sorted copy. Rows without data (no-set, loading, error) always go
  * last. Key 'work': waiting desc, then untranslated + fuzzy desc, then label.
- * @param {'work' | keyof typeof VALUE} key
- * @param {'asc' | 'desc'} dir
  */
-export function sortRows(rows, key, dir) {
+export function sortRows<R extends RowLike>(rows: R[], key: SortKey, dir: 'asc' | 'desc'): R[] {
   const sign = dir === 'asc' ? 1 : -1
-  const byLabel = (a, b) => a.label.localeCompare(b.label, 'en')
+  const byLabel = (a: RowLike, b: RowLike) => a.label.localeCompare(b.label, 'en')
   const cmp = key === 'work'
-    ? (a, b) => sign * ((a.waiting - b.waiting) || ((a.untranslated + a.fuzzy) - (b.untranslated + b.fuzzy))) || byLabel(a, b)
+    ? (a: RowLike, b: RowLike) => sign * ((a.waiting! - b.waiting!) || ((a.untranslated! + a.fuzzy!) - (b.untranslated! + b.fuzzy!))) || byLabel(a, b)
     : key === 'label'
-      ? (a, b) => sign * byLabel(a, b)
-      : (a, b) => sign * (VALUE[key](a) - VALUE[key](b)) || byLabel(a, b)
+      ? (a: RowLike, b: RowLike) => sign * byLabel(a, b)
+      : (a: RowLike, b: RowLike) => sign * (VALUE[key](a) - VALUE[key](b)) || byLabel(a, b)
   const withData = rows.filter(hasData).sort(cmp)
   const rest = rows.filter((r) => !hasData(r)).sort(byLabel)
   return [...withData, ...rest]
 }
 
-export function formatAge(ms) {
+export function formatAge(ms: number): string {
   if (ms < 60_000) return 'now'
   if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m`
   if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h`
   return `${Math.floor(ms / 86_400_000)}d`
 }
 
-export function localeFromSearch(search) {
+export function localeFromSearch(search: string): string | null {
   const v = new URLSearchParams(search).get('locale')
   return v ? v : null
 }
 
 /** 'wp/7.1.x/admin' -> '7.1.x'; null for wp/dev and non-core paths. */
-export function branchOf(path) {
+export function branchOf(path: string): string | null {
   const m = /^wp\/(\d+\.\d+\.x)(\/|$)/.exec(path)
   return m ? m[1] : null
 }
 
-const versionParts = (b) => b.split('.').slice(0, 2).map(Number)
+const versionParts = (b: string) => b.split('.').slice(0, 2).map(Number)
 
 /** The n highest branches among the paths, newest first. */
-export function latestBranches(paths, n = 3) {
-  const set = new Set(paths.map(branchOf).filter(Boolean))
+export function latestBranches(paths: string[], n = 3): string[] {
+  const set = new Set(paths.map(branchOf).filter((b): b is string => b !== null))
   return [...set]
     .sort((a, b) => {
       const [a1, a2] = versionParts(a)
@@ -84,8 +94,7 @@ export function latestBranches(paths, n = 3) {
     .slice(0, n)
 }
 
-/** @param {'latest' | 'all'} mode */
-export function applyBranchFilter(rows, mode, latest) {
+export function applyBranchFilter<R extends { path: string }>(rows: R[], mode: 'latest' | 'all', latest: string[]): R[] {
   if (mode === 'all') return rows.slice()
   return rows.filter((r) => {
     const b = branchOf(r.path)
@@ -98,28 +107,28 @@ export function latestOnly() {
   let seq = 0
   return {
     next: () => ++seq,
-    isCurrent: (token) => token === seq,
+    isCurrent: (token: number) => token === seq,
   }
 }
 
 /** Text for rows whose status is unknown (loading or failed first fetch), or null. */
-export function unknownNote(rows) {
+export function unknownNote(rows: RowLike[]): string | null {
   const n = rows.filter((r) => r.state === 'loading' || r.state === 'error').length
   if (n === 0) return null
   return n === 1 ? '1 project has no data yet; it may also need work.' : `${n} projects have no data yet; they may also need work.`
 }
 
 /** True when an interaction should ask the server to refresh old data (first time, then once per `everyMs`). */
-export function viewDue(last, now, everyMs) {
+export function viewDue(last: number | null, now: number, everyMs: number): boolean {
   return last === null || now - last >= everyMs
 }
 
 const T = 'https://translate.wordpress.org'
 const MAKE = 'https://make.wordpress.org/polyglots'
-const setPath = (key) => (key.includes('/') ? key : `${key}/default`)
+const setPath = (key: string) => (key.includes('/') ? key : `${key}/default`)
 
 /** Locale links for the shortcut bar. `wpLocale` is null when unknown. */
-export function shortcuts(key, wpLocale) {
+export function shortcuts(key: string, wpLocale: string | null): { label: string; href: string }[] {
   const base = `${T}/locale/${setPath(key)}/`
   const list = [
     { label: 'All projects', href: base },
@@ -139,11 +148,11 @@ export function shortcuts(key, wpLocale) {
 }
 
 /** The locale's page of one plugin or theme. */
-export function projectLink(key, p) {
+export function projectLink(key: string, p: ProjectRef): string {
   return `${T}/locale/${setPath(key)}/wp-${p.type}/${p.slug}/`
 }
 
 /** Locale tags of a request without the viewer's own. */
-export function otherLocales(locales, wpLocale) {
+export function otherLocales(locales: string[], wpLocale: string | null): string[] {
   return locales.filter((l) => l !== wpLocale)
 }

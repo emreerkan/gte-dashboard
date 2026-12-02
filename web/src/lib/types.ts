@@ -1,0 +1,34 @@
+// Shapes of the server's JSON answers (src/view.ts, src/extras.ts, src/wporg-pages.ts).
+import type { ProjectRef, RowLike } from './logic.ts'
+
+export type LocaleInfo = { key: string; name: string; wpLocale: string | null }
+
+export type Links = { set: string; waiting: string; untranslated: string; fuzzy: string }
+export type Row = RowLike & { stale: boolean; error: string | null; lastModified: string | null; links: Links | null }
+
+export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; rows: Row[] }
+
+export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
+export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
+export type Request = {
+  title: string
+  link: string
+  date: number
+  author: string
+  comments: number
+  locales: string[]
+  projects: ProjectRef[]
+  counts: RequestCounts[]
+}
+export type Card = ProjectRef & { name: string; waitingFuzzy: number; remaining: number; percent: number }
+export type StatRow = ProjectRef & { name: string; installs: number; percent: number; translated: number; untranslated: number; fuzzy: number; waiting: number }
+export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; change: { since: string; at90: number } | null }
+export type ProjectType = 'plugins' | 'themes'
+export type Order = 'most' | 'oldest'
+
+export type Extras = {
+  requests: Panel<Request[]> | null
+  waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
+  top: Record<ProjectType, Panel<TopSummary>>
+  pausedUntil: number | null
+}

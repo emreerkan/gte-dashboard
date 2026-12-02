@@ -1,0 +1,66 @@
+import { ArrowRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { LocalePicker } from '@/components/locale-picker'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import type { Dashboard, View } from '@/hooks/use-dashboard'
+import { derive, listCount } from '@/lib/derive'
+import { formatAge } from '@/lib/logic'
+import type { Panel } from '@/lib/types'
+
+export function OverviewView({ d }: { d: Dashboard }) {
+  const { ui, status, extras } = d
+  if (!ui.locale) {
+    return (
+      <Card className="max-w-lg">
+        <CardHeader>
+          <CardTitle>Choose your locale</CardTitle>
+          <CardDescription>See which WordPress core projects, requests, plugins and themes need translation or review.</CardDescription>
+        </CardHeader>
+        <CardContent><LocalePicker locales={d.locales} value={null} onChange={(locale) => d.update({ locale })} /></CardContent>
+      </Card>
+    )
+  }
+  const x = derive(status, extras, ui.branches, ui.order)
+  const now = d.now()
+  const age = (p: Panel<unknown> | null | undefined) =>
+    !p || p.fetchedAt === null ? 'No data yet' : `Updated ${formatAge(now - p.fetchedAt)} ago${now - p.fetchedAt > p.maxAge ? ' · old' : ''}`
+  const top = extras?.top
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <Summary d={d} view="core" title="Projects" value={status ? String(x.tabs.work) : '…'} unit="projects need work"
+        detail={status ? `${x.tabs.review} to review · ${x.tabs.translate} to translate (${ui.branches === 'latest' ? 'latest 3 branches' : 'all branches'})` : 'Loading…'}
+        foot="Refreshes when you use the page" alert={x.tabs.work > 0} />
+      <Summary d={d} view="requests" title="Open requests" value={x.requests ? String(x.requests.open) : '–'} unit="open"
+        detail={x.requests ? `${x.requests.noReply} without a reply` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
+      <Summary d={d} view="plugins" title="Plugins" value={listCount(x.plugins) ?? '–'} unit="with waiting or fuzzy strings"
+        detail={x.plugins === null ? 'Press Load on the Plugins page' : `${ui.order === 'most' ? 'Most' : 'Oldest'} first list`} foot={age(extras?.waiting.plugins[ui.order])} />
+      <Summary d={d} view="themes" title="Themes" value={listCount(x.themes) ?? '–'} unit="with waiting or fuzzy strings"
+        detail={x.themes === null ? 'Press Load on the Themes page' : `${ui.order === 'most' ? 'Most' : 'Oldest'} first list`} foot={age(extras?.waiting.themes[ui.order])} />
+      <Summary d={d} view="top" title="Top 500 plugins" value={top?.plugins.data ? String(top.plugins.data.at90) : '–'} unit="at 90 % or more"
+        detail={top?.plugins.data ? `${top.plugins.data.near.length} close to 90 % · ${top.plugins.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'} foot={age(top?.plugins)} />
+      <Summary d={d} view="top" title="Top 500 themes" value={top?.themes.data ? String(top.themes.data.at90) : '–'} unit="at 90 % or more"
+        detail={top?.themes.data ? `${top.themes.data.near.length} close to 90 % · ${top.themes.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'} foot={age(top?.themes)} />
+    </div>
+  )
+}
+
+function Summary({ d, view, title, value, unit, detail, foot, alert }: { d: Dashboard; view: View; title: string; value: string; unit: string; detail: ReactNode; foot: string; alert?: boolean }) {
+  return (
+    <Card className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => d.update({ view })}>
+      <CardHeader>
+        <CardDescription>{title}</CardDescription>
+        <CardTitle className="flex items-baseline gap-2">
+          <span className={`text-3xl tabular-nums ${alert ? 'text-amber-700 dark:text-amber-400' : ''}`}>{value}</span>
+          <span className="text-sm font-normal text-muted-foreground">{unit}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">{detail}</CardContent>
+      <CardFooter className="justify-between text-xs text-muted-foreground">
+        <span>{foot}</span>
+        <button type="button" className="inline-flex items-center gap-1 text-primary" onClick={(e) => { e.stopPropagation(); d.update({ view }) }}>
+          Open <ArrowRight className="size-3" aria-hidden="true" />
+        </button>
+      </CardFooter>
+    </Card>
+  )
+}

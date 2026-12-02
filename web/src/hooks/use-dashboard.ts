@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, type Source } from '@/lib/api'
+import { latestOnly, localeFromSearch, viewDue, type Tab } from '@/lib/logic'
+import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
+
+export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
+export const VIEWS: View[] = ['overview', 'core', 'requests', 'plugins', 'themes', 'top', 'links']
+const TABS: Tab[] = ['work', 'review', 'translate', 'all']
+
+const POLL_MS = 10_000
+const PANEL_POLL_MS = 3_000
+/** Same as the server's MAX_AGE: core data younger than this is not refreshed anyway. */
+const VIEW_EVERY_MS = 900_000
+const INTERACTIONS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'] as const
+
+export type UiState = { locale: string | null; view: View; tab: Tab; branches: 'latest' | 'all'; order: Order }
+
+function readUrl(): UiState {
+  const p = new URLSearchParams(location.search)
+  const view = p.get('view') as View
+  const tab = p.get('tab') as Tab
+  return {
+    locale: localeFromSearch(location.search),
+    view: VIEWS.includes(view) ? view : 'overview',
+    tab: TABS.includes(tab) ? tab : 'work',
+    branches: p.get('branches') === 'all' ? 'all' : 'latest',
+    order: p.get('order') === 'oldest' ? 'oldest' : 'most',
+  }
+}
+
+function writeUrl(s: UiState): void {
+  const p = new URLSearchParams()
+  if (s.locale) p.set('locale', s.locale)
+  if (s.view !== 'overview') p.set('view', s.view)
+  if (s.tab !== 'work') p.set('tab', s.tab)
+  if (s.branches !== 'latest') p.set('branches', s.branches)
+  if (s.order !== 'most') p.set('order', s.order)
+  const qs = p.toString().replace(/%2F/g, '/')
+  history.replaceState(null, '', qs ? `?${qs}` : location.pathname)
+}
+
+/**
+ * All page state and server traffic. Core data refreshes after a person interacts with
+ * the page (once per 15 min). Locale panels refresh only when a person presses their button.
+ */
+export function useDashboard() {
+  const [ui, setUi] = useState<UiState>(readUrl)
+  const [locales, setLocales] = useState<LocaleInfo[]>([])
+  const [status, setStatus] = useState<Status | null>(null)
+  const [extras, setExtras] = useState<Extras | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [skew, setSkew] = useState(0)
+  const [, setTick] = useState(0)
+
+  const statusReq = useRef(latestOnly())
+  const extrasReq = useRef(latestOnly())
+  const statusTimer = useRef<number | undefined>(undefined)
+  const extrasTimer = useRef<number | undefined>(undefined)
+  const lastView = useRef<number | null>(null)
+  const localeRef = useRef(ui.locale)
+  localeRef.current = ui.locale
+
+  const update = useCallback((patch: Partial<UiState>) => {
+    setUi((prev) => {
+      const next = { ...prev, ...patch }
+      writeUrl(next)
+      return next
+    })
+  }, [])
+
+  const loadLocales = useCallback(async () => {
+    try {
+      const r = await api.locales()
+      if (r.body) setLocales(r.body)
+    } catch {
+      setError('The dashboard server does not answer. Try again later.')
+    }
+  }, [])
+
+  const loadStatus = useCallback(async () => {
+    window.clearTimeout(statusTimer.current)
+    const key = localeRef.current
+    if (!key) return
+    const token = statusReq.current.next()
+    try {
+      const r = await api.status(key)
+      if (!statusReq.current.isCurrent(token)) return
+      if (r.status === 404) {
+        setStatus(null)
+        setError(`No translation sets found for locale "${key}". Choose a locale from the list.`)
+        return
+      }
+      if (!r.body) {
+        setError(`The dashboard server answered HTTP ${r.status}.`)
+        statusTimer.current = window.setTimeout(loadStatus, POLL_MS * 3)
+        return
+      }
+      setError(null)
+      setStatus(r.body)
+      setSkew(r.body.now - Date.now())
+      if (r.body.refreshing) statusTimer.current = window.setTimeout(loadStatus, POLL_MS)
+    } catch {
+      if (!statusReq.current.isCurrent(token)) return
+      setError('The dashboard server does not answer. Try again later.')
+      statusTimer.current = window.setTimeout(loadStatus, POLL_MS * 3)
+    }
+  }, [])
+
+  const loadExtras = useCallback(async () => {
+    window.clearTimeout(extrasTimer.current)
+    const key = localeRef.current
+    if (!key) return
+    const token = extrasReq.current.next()
+    try {
+      const r = await api.extras(key)
+      if (!extrasReq.current.isCurrent(token)) return
+      setExtras(r.body)
+      if (r.body && anyPending(r.body)) extrasTimer.current = window.setTimeout(loadExtras, PANEL_POLL_MS)
+    } catch {
+      /* the status request reports server errors */
+    }
+  }, [])
+
+  // Locale change: reset and load.
+  useEffect(() => {
+    setStatus(null)
+    setExtras(null)
+    setError(null)
+    void loadStatus()
+    void loadExtras()
+  }, [ui.locale, loadStatus, loadExtras])
+
+  useEffect(() => {
+    void loadLocales()
+  }, [loadLocales])
+
+  // The locale list fills while the very first run on an empty server brings data.
+  useEffect(() => {
+    if (status && locales.length === 0) void loadLocales()
+  }, [status, locales.length, loadLocales])
+
+  // Core data: refresh old data only after a person interacts (crawlers never trigger it).
+  useEffect(() => {
+    const onInteraction = () => {
+      const t = Date.now()
+      if (document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
+      lastView.current = t
+      api.view().then(() => { statusTimer.current = window.setTimeout(loadStatus, 1000) }, () => {})
+    }
+    for (const e of INTERACTIONS) window.addEventListener(e, onInteraction, { passive: true, capture: true })
+    const onVisible = () => { if (!document.hidden) { void loadStatus(); void loadExtras() } }
+    document.addEventListener('visibilitychange', onVisible)
+    // Keep the ages current between polls.
+    const tick = window.setInterval(() => setTick((n) => n + 1), 30_000)
+    return () => {
+      for (const e of INTERACTIONS) window.removeEventListener(e, onInteraction, { capture: true })
+      document.removeEventListener('visibilitychange', onVisible)
+      window.clearInterval(tick)
+    }
+  }, [loadStatus, loadExtras])
+
+  const refreshPanel = useCallback(async (source: Source) => {
+    const key = localeRef.current
+    if (!key) return
+    await api.refreshPanel(key, source)
+    void loadExtras()
+  }, [loadExtras])
+
+  const refreshAll = useCallback(async () => {
+    await api.refreshAll()
+    statusTimer.current = window.setTimeout(loadStatus, 1000)
+  }, [loadStatus])
+
+  const refreshProject = useCallback(async (path: string) => {
+    await api.refreshProject(path)
+    statusTimer.current = window.setTimeout(loadStatus, 4000)
+  }, [loadStatus])
+
+  return { ui, update, locales, status, extras, error, now: () => Date.now() + skew, refreshPanel, refreshAll, refreshProject }
+}
+
+function anyPending(x: Extras): boolean {
+  const panels = [x.requests, x.waiting.plugins.most, x.waiting.plugins.oldest, x.waiting.themes.most, x.waiting.themes.oldest, x.top.plugins, x.top.themes]
+  return panels.some((p) => p?.pending)
+}
+
+export type Dashboard = ReturnType<typeof useDashboard>

@@ -8,8 +8,9 @@ import { parseCards, parseRequestsFeed, parseStats, type Card, type ProjectType,
 
 /**
  * Per-locale information beside the core table: open Polyglots requests, plugin and
- * theme waiting queues, and the top 500 summary. Fetched only when a person uses the
- * page (`onView`), through one serial queue per host, within a budget per host.
+ * theme waiting queues, and the top 500 summary. Nothing is fetched by itself: a person
+ * presses a panel's refresh button (`refresh`), which refreshes only that panel, through
+ * one serial queue per host, within a budget per host. `maxAge` only marks data as old.
  */
 
 export const MAKE_FEED = 'https://make.wordpress.org/polyglots/tag/'
@@ -17,7 +18,10 @@ export const LOCALE_BASE = 'https://translate.wordpress.org/locale/'
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
-export const EXTRAS_MAX_AGE = { requests: 15 * MIN, waiting: HOUR, project: HOUR, stats: 6 * HOUR }
+/** After this age the page marks a panel as old. */
+export const EXTRAS_MAX_AGE = { requests: 15 * MIN, waiting: HOUR, stats: 6 * HOUR }
+/** A refresh button does nothing for data younger than this. */
+export const EXTRAS_MIN_AGE = 2 * MIN
 export const BUDGET_PER_HOUR = 120
 const FEED_PAGE = 10
 const FEED_MAX_PAGES = 3
@@ -34,7 +38,9 @@ type JsonMap = ReturnType<typeof createJsonMap<ExtrasEntry>>
 type Host = { get: (url: string) => Promise<HttpResult>; gate: Gate }
 type Snapshot = { day: string; at90: number; at100: number; total: number }
 
-export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null }
+export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
+export type Source = 'requests' | `waiting:${ProjectType}:${Order}` | `stats:${ProjectType}`
+export type RefreshResult = 'queued' | 'fresh' | 'paused' | 'unknown'
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
 /** `counts`: the 4 sub-projects of a plugin (waiting strings are often in a readme), one entry for a theme; empty when unknown. */
 export type RequestView = Request & { counts: RequestCounts[] }
@@ -43,7 +49,6 @@ export type ExtrasView = {
   requests: Panel<RequestView[]> | null
   waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
   top: Record<ProjectType, Panel<TopSummary>>
-  queued: number
   pausedUntil: number | null
 }
 
@@ -99,7 +104,8 @@ function createRunner(host: Host, now: () => number, log: (m: string) => void, n
     spend(): void {
       spent.push(now())
     },
-    size: () => queue.length + (current ? 1 : 0),
+    has: (id: string) => id === current || queue.some((q) => q.id === id),
+    busy: (prefix: string) => (current?.startsWith(prefix) ?? false) || queue.some((q) => q.id.startsWith(prefix)),
     async idle(): Promise<void> {
       while (running) await running
     },
@@ -211,7 +217,7 @@ export function createExtras(o: ExtrasOptions) {
     for (const r of reqs.slice(0, MAX_REQUEST_PROJECTS)) {
       const p = r.projects[0]
       if (!p) continue
-      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, EXTRAS_MAX_AGE.project)) tr.add(projectTask(part.path))
+      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, EXTRAS_MIN_AGE)) tr.add(projectTask(part.path))
     }
   }
 
@@ -245,14 +251,15 @@ export function createExtras(o: ExtrasOptions) {
     return { total: rows.length, at90: rows.filter((r) => r.percent >= 90).length, at100: rows.filter((r) => r.percent >= 100).length }
   }
 
-  function panel<T, U = T>(id: string, map?: (d: T) => U): Panel<U> {
+  function panel<T, U = T>(id: string, maxAge: number, pending: boolean, map?: (d: T) => U): Panel<U> {
     const e = entry(id)
     const data = e?.data === null || e?.data === undefined ? null : map ? map(e.data as T) : (e.data as U)
-    return { data, fetchedAt: e?.fetchedAt ?? null, error: e?.error ?? null }
+    return { data, fetchedAt: e?.fetchedAt ?? null, error: e?.error ?? null, maxAge, pending }
   }
 
   function top(key: string, type: ProjectType): Panel<TopSummary> {
-    return panel<StatRow[], TopSummary>(`stats:${key}:${type}`, (rows) => {
+    const id = `stats:${key}:${type}`
+    return panel<StatRow[], TopSummary>(id, EXTRAS_MAX_AGE.stats, tr.has(id), (rows) => {
       const s = summary(rows)
       const hist = (entry(`history:${key}:${type}`)?.data as Snapshot[] | null) ?? []
       const weekAgo = utcDay(now() - 7 * DAY)
@@ -267,28 +274,35 @@ export function createExtras(o: ExtrasOptions) {
   }
 
   return {
-    /** A person uses the page for `key`: queue the sources that are old. False for an unknown locale. */
-    onView(key: string): boolean {
+    /** A refresh button: queue exactly one panel's source, unless it is younger than EXTRAS_MIN_AGE. */
+    refresh(key: string, source: Source): RefreshResult {
       const info = o.locale(key)
-      if (!info) return false
+      if (!info) return 'unknown'
       const { locale, slug } = splitLocaleKey(key)
       const base = `${LOCALE_BASE}${locale}/${slug}/`
-      if (info.wpLocale) {
+      const [kind, type, order] = source.split(':') as [string, ProjectType | undefined, Order | undefined]
+      if (kind === 'requests' && info.wpLocale && !type) {
+        if (o.make.gate.paused()) return 'paused'
         const id = `requests:${info.wpLocale}`
-        if (old(id, EXTRAS_MAX_AGE.requests)) mk.add(requestsTask({ ...info, wpLocale: info.wpLocale }))
-        else queueRequestProjects((entry(id)?.data as Request[] | null) ?? [])
+        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        mk.add(requestsTask({ ...info, wpLocale: info.wpLocale }))
+        return 'queued'
       }
-      for (const type of TYPES) {
-        for (const order of Object.keys(ORDERS) as Order[]) {
-          const id = `waiting:${key}:${type}:${order}`
-          if (old(id, EXTRAS_MAX_AGE.waiting)) tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards))
-        }
+      if (!type || !TYPES.includes(type)) return 'unknown'
+      if (o.translate.gate.paused()) return 'paused'
+      if (kind === 'waiting' && order && order in ORDERS) {
+        const id = `waiting:${key}:${type}:${order}`
+        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards))
+        return 'queued'
       }
-      for (const type of TYPES) {
+      if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
-        if (old(id, EXTRAS_MAX_AGE.stats)) tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows)))
+        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows)))
+        return 'queued'
       }
-      return true
+      return 'unknown'
     },
 
     view(key: string): ExtrasView | null {
@@ -304,15 +318,18 @@ export function createExtras(o: ExtrasOptions) {
           return s ? [{ label, percent: s.percent, waiting: s.waiting, fuzzy: s.fuzzy, untranslated: s.untranslated, link: links(path, s).set }] : []
         })
       }
-      const waiting = (type: ProjectType) => ({
-        most: panel<Card[]>(`waiting:${key}:${type}:most`),
-        oldest: panel<Card[]>(`waiting:${key}:${type}:oldest`),
-      })
+      const waitingPanel = (type: ProjectType, order: Order) => {
+        const id = `waiting:${key}:${type}:${order}`
+        return panel<Card[]>(id, EXTRAS_MAX_AGE.waiting, tr.has(id))
+      }
+      const waiting = (type: ProjectType) => ({ most: waitingPanel(type, 'most'), oldest: waitingPanel(type, 'oldest') })
+      const reqId = `requests:${info.wpLocale}`
       return {
-        requests: info.wpLocale ? panel<Request[], RequestView[]>(`requests:${info.wpLocale}`, (rs) => rs.map((r) => ({ ...r, counts: counts(r) }))) : null,
+        requests: info.wpLocale
+          ? panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:'), (rs) => rs.map((r) => ({ ...r, counts: counts(r) })))
+          : null,
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
-        queued: tr.size() + mk.size(),
         pausedUntil: o.translate.gate.pausedUntil() ?? o.make.gate.pausedUntil(),
       }
     },

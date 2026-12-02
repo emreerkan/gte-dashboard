@@ -9,8 +9,10 @@
   },
   "scripts": {
     "start": "node src/main.ts",
+    "build": "npm --prefix web run build",
+    "dev:web": "npm --prefix web run dev",
     "test": "node --test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && npm --prefix web exec -- tsc -b --noEmit"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

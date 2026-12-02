@@ -1,8 +1,7 @@
 import http from 'node:http'
-import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { Extras } from './extras.ts'
+import { readdirSync, readFileSync } from 'node:fs'
+import { extname, join } from 'node:path'
+import type { Extras, Source } from './extras.ts'
 import type { Project } from './projects.ts'
 import type { Refresher } from './refresher.ts'
 import type { Store } from './store.ts'
@@ -18,17 +17,23 @@ export type ServerDeps = {
   now?: () => number
 }
 
-/** The only files the server ever reads from publicDir. */
-const STATIC: Record<string, { file: string; type: string }> = {
-  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
-  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
-  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
-  '/logic.js': { file: 'logic.js', type: 'text/javascript; charset=utf-8' },
-  '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
 }
 
-const CSP = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+// style-src needs 'unsafe-inline' for style attributes (Radix positions popovers with them);
+// scripts stay 'self' only.
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 /** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, de/formal. */
+const SOURCE_RE = /^(requests|waiting:(plugins|themes):(most|oldest)|stats:(plugins|themes))$/
 const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
 
 function send(res: http.ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
@@ -40,18 +45,25 @@ const json = (res: http.ServerResponse, status: number, body: unknown) =>
   send(res, status, JSON.stringify(body), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
 const notFound = (res: http.ServerResponse) => json(res, 404, { error: 'not found' })
 
+type StaticFile = { body: Buffer; type: string; immutable: boolean }
+
 /**
- * Reads the static files once and replaces `__V__` with a hash of their
- * contents, so asset URLs change with every deploy. A CDN that overrides
- * the cache headers then still cannot serve an old file for a new page.
+ * Reads the build (index.html + content-hashed assets/) once at startup. Only these files
+ * are ever served, so nothing outside the build directory can be reached.
  */
-function loadStatic(publicDir: string): Map<string, Buffer> {
-  const files = [...new Set(Object.values(STATIC).map((s) => s.file))]
-  const raw = new Map(files.map((f) => [f, readFileSync(join(publicDir, f), 'utf8')]))
-  const hash = createHash('sha1')
-  for (const f of files) hash.update(raw.get(f)!)
-  const v = hash.digest('hex').slice(0, 10)
-  return new Map(files.map((f) => [f, Buffer.from(raw.get(f)!.replaceAll('__V__', v))]))
+function loadStatic(dir: string, prefix = ''): Map<string, StaticFile> {
+  const out = new Map<string, StaticFile>()
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const rel = `${prefix}/${e.name}`
+    if (e.isDirectory()) {
+      for (const [k, v] of loadStatic(join(dir, e.name), rel)) out.set(k, v)
+      continue
+    }
+    const type = TYPES[extname(e.name)]
+    if (!e.isFile() || !type) continue
+    out.set(rel, { body: readFileSync(join(dir, e.name)), type, immutable: rel.startsWith('/assets/') })
+  }
+  return out
 }
 
 export function createServer(d: ServerDeps): http.Server {
@@ -83,9 +95,14 @@ export function createServer(d: ServerDeps): http.Server {
     // page (or poll /api/status) never cause upstream requests.
     if (req.method === 'POST' && path === '/api/view') {
       d.refresher.onPageView()
-      const key = url.searchParams.get('locale')
-      if (key !== null && LOCALE_KEY_RE.test(key)) d.extras.onView(key)
       return json(res, 202, { queued: true })
+    }
+    // Locale panels refresh only on a person's button press, one panel at a time.
+    if (req.method === 'POST' && path === '/api/extras/refresh') {
+      const key = url.searchParams.get('locale') ?? ''
+      const source = url.searchParams.get('source') ?? ''
+      const result = LOCALE_KEY_RE.test(key) && SOURCE_RE.test(source) ? d.extras.refresh(key, source as Source) : 'unknown'
+      return result === 'unknown' ? json(res, 404, { error: 'unknown locale or source' }) : json(res, 202, { result })
     }
     if (req.method === 'GET' && path === '/api/extras') {
       const key = url.searchParams.get('locale') ?? ''
@@ -101,13 +118,12 @@ export function createServer(d: ServerDeps): http.Server {
       if (!d.projects().some((x) => x.path === p)) return json(res, 404, { error: 'unknown project' })
       return json(res, 202, { queued: d.refresher.refreshOne(p) })
     }
-    const s = STATIC[path]
-    if (read && s) {
-      const body = files.get(s.file)!
-      // no-cache: old and new module files must never mix after a deploy (files are small).
-      const headers: Record<string, string> = { 'Content-Type': s.type, 'Cache-Control': 'no-cache' }
-      if (s.file === 'index.html') headers['Content-Security-Policy'] = CSP
-      return send(res, 200, body, headers)
+    const f = read ? files.get(path === '/' ? '/index.html' : path) : undefined
+    if (f) {
+      // Hashed assets never change; everything else (index.html) must be revalidated.
+      const headers: Record<string, string> = { 'Content-Type': f.type, 'Cache-Control': f.immutable ? 'public, max-age=31536000, immutable' : 'no-cache' }
+      if (f.type.startsWith('text/html')) headers['Content-Security-Policy'] = CSP
+      return send(res, 200, f.body, headers)
     }
     return notFound(res)
   }

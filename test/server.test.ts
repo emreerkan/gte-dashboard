@@ -1,7 +1,7 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
@@ -12,9 +12,12 @@ import type { Refresher } from '../src/refresher.ts'
 import type { Extras } from '../src/extras.ts'
 
 const publicDir = mkdtempSync(join(tmpdir(), 'gte-public-'))
-for (const f of ['logic.js', 'style.css']) writeFileSync(join(publicDir, f), `/* ${f} */`)
-writeFileSync(join(publicDir, 'index.html'), '<link href="style.css?v=__V__"><script src="app.js?v=__V__"></script>')
-writeFileSync(join(publicDir, 'app.js'), "import './logic.js?v=__V__'")
+// A Vite build: index.html plus content-hashed files under assets/.
+mkdirSync(join(publicDir, 'assets'))
+writeFileSync(join(publicDir, 'index.html'), '<script type="module" src="./assets/index-AbC123.js"></script>')
+writeFileSync(join(publicDir, 'assets', 'index-AbC123.js'), 'console.log(1)')
+writeFileSync(join(publicDir, 'assets', 'index-AbC123.css'), 'body{}')
+writeFileSync(join(publicDir, 'favicon.svg'), '<svg/>')
 const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-srv-')), 'store.json'))
 store.saveOk('wp/dev', parseAnswer(readFileSync('test/fixtures/wp-dev.json', 'utf8')), Date.now())
 
@@ -27,8 +30,8 @@ const refresher = {
   idle: async () => {},
 } as Refresher
 const extras = {
-  onView: (k: string) => { calls.push(`extras:${k}`); return k === 'it' },
-  view: (k: string) => (k === 'it' ? { requests: null, queued: 0 } : null),
+  refresh: (k: string, src: string) => { calls.push(`extras:${k}:${src}`); return k === 'it' ? 'queued' : 'unknown' },
+  view: (k: string) => (k === 'it' ? { requests: null } : null),
   idle: async () => {},
 } as unknown as Extras
 
@@ -92,8 +95,19 @@ test('POST /api/view starts the page-view refresh; GET does not', async () => {
   assert.deepEqual(calls, ['view'])
   calls.length = 0
   assert.equal((await req('POST', '/gte-dashboard/api/view?locale=it')).status, 202)
-  assert.equal((await req('POST', '/gte-dashboard/api/view?locale=%3Cx%3E')).status, 202)
-  assert.deepEqual(calls, ['view', 'extras:it', 'view'], 'a bad locale key never reaches extras')
+  assert.deepEqual(calls, ['view'], 'a page view never refreshes the locale panels')
+})
+
+test('POST /api/extras/refresh refreshes one panel', async () => {
+  calls.length = 0
+  const r = await req('POST', '/gte-dashboard/api/extras/refresh?locale=it&source=stats:plugins')
+  assert.equal(r.status, 202)
+  assert.deepEqual(JSON.parse(r.body), { result: 'queued' })
+  for (const q of ['locale=%3Cx%3E&source=requests', 'locale=it&source=everything', 'locale=it', 'locale=xx&source=requests']) {
+    assert.equal((await req('POST', `/gte-dashboard/api/extras/refresh?${q}`)).status, 404, q)
+  }
+  assert.equal((await req('GET', '/gte-dashboard/api/extras/refresh?locale=it&source=requests')).status, 404)
+  assert.deepEqual(calls, ['extras:it:stats:plugins', 'extras:xx:requests'], 'bad keys and sources never reach extras')
 })
 
 test('GET /api/extras reads only', async () => {
@@ -101,7 +115,7 @@ test('GET /api/extras reads only', async () => {
   const r = await req('GET', '/gte-dashboard/api/extras?locale=it')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(r.body), { requests: null, queued: 0 })
+  assert.deepEqual(JSON.parse(r.body), { requests: null })
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=xx')).status, 404)
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=%3Cx%3E')).status, 404)
   assert.deepEqual(calls, [])
@@ -117,16 +131,29 @@ test('static route rejects traversal', async () => {
 test('static files and security headers', async () => {
   const r = await req('GET', '/gte-dashboard/')
   assert.equal(r.status, 200)
-  // Asset URLs carry a content hash, so a CDN that overrides cache headers cannot serve old files.
-  assert.match(r.body, /^<link href="style\.css\?v=[0-9a-f]{10}"><script src="app\.js\?v=[0-9a-f]{10}"><\/script>$/)
+  assert.equal(r.body, '<script type="module" src="./assets/index-AbC123.js"></script>')
   assert.match(String(r.headers['content-type']), /text\/html/)
-  assert.match(String(r.headers['content-security-policy']), /default-src 'self'/)
+  const csp = String(r.headers['content-security-policy'])
+  assert.match(csp, /default-src 'self'/)
+  assert.match(csp, /script-src 'self';/, 'no inline scripts')
   assert.equal(r.headers['x-content-type-options'], 'nosniff')
-  const js = await req('GET', '/gte-dashboard/app.js')
-  assert.match(String(js.headers['content-type']), /text\/javascript/)
-  // Old and new module files must never mix after a deploy.
+  // index.html must be revalidated; hashed assets never change.
   assert.equal(r.headers['cache-control'], 'no-cache')
-  assert.equal(js.headers['cache-control'], 'no-cache')
+  const js = await req('GET', '/gte-dashboard/assets/index-AbC123.js')
+  assert.match(String(js.headers['content-type']), /text\/javascript/)
+  assert.equal(js.headers['cache-control'], 'public, max-age=31536000, immutable')
+  const css = await req('GET', '/gte-dashboard/assets/index-AbC123.css')
+  assert.match(String(css.headers['content-type']), /text\/css/)
+  const svg = await req('GET', '/gte-dashboard/favicon.svg')
+  assert.match(String(svg.headers['content-type']), /image\/svg\+xml/)
+  assert.equal(svg.headers['cache-control'], 'no-cache')
+})
+
+test('only files that existed at startup are served', async () => {
+  writeFileSync(join(publicDir, 'assets', 'late.js'), 'x')
+  assert.equal((await req('GET', '/gte-dashboard/assets/late.js')).status, 404)
+  assert.equal((await req('GET', '/gte-dashboard/assets/')).status, 404)
+  assert.equal((await req('GET', '/gte-dashboard/assets/missing.js')).status, 404)
 })
 
 test('base path with and without prefix', async () => {
@@ -141,16 +168,10 @@ test('base path with and without prefix', async () => {
 })
 
 test('HEAD works on static files and locales', async () => {
-  for (const p of ['/gte-dashboard/', '/gte-dashboard/app.js', '/gte-dashboard/api/locales']) {
+  for (const p of ['/gte-dashboard/', '/gte-dashboard/assets/index-AbC123.js', '/gte-dashboard/api/locales']) {
     const r = await req('HEAD', p)
     assert.equal(r.status, 200, p)
     assert.equal(r.body, '', p)
   }
 })
 
-test('app.js imports logic.js with the same version as index.html', async () => {
-  const html = (await req('GET', '/gte-dashboard/')).body
-  const js = (await req('GET', '/gte-dashboard/app.js?v=x')).body
-  const v = /v=([0-9a-f]{10})/.exec(html)![1]
-  assert.equal(js, `import './logic.js?v=${v}'`)
-})

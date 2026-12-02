@@ -1,0 +1,74 @@
+import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { LocalePicker } from '@/components/locale-picker'
+import { Button } from '@/components/ui/button'
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
+  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
+} from '@/components/ui/sidebar'
+import type { Dashboard, View } from '@/hooks/use-dashboard'
+import { derive, listCount } from '@/lib/derive'
+import { formatAge } from '@/lib/logic'
+import { cn } from '@/lib/utils'
+
+type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
+
+export function AppSidebar({ d }: { d: Dashboard }) {
+  const { ui, status, extras } = d
+  const x = derive(status, extras, ui.branches, ui.order)
+  const items: Item[] = [
+    { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
+    { view: 'core', label: 'Projects', icon: <Gauge />, badge: status ? String(x.tabs.work) : null, alert: x.tabs.work > 0 },
+    { view: 'requests', label: 'Requests', icon: <Inbox />, badge: x.requests ? String(x.requests.open) : null, alert: (x.requests?.noReply ?? 0) > 0 },
+    { view: 'plugins', label: 'Plugins', icon: <Plug />, badge: listCount(x.plugins) },
+    { view: 'themes', label: 'Themes', icon: <Palette />, badge: listCount(x.themes) },
+    { view: 'top', label: 'Top 500', icon: <Trophy /> },
+    { view: 'links', label: 'Links & tools', icon: <BookOpen /> },
+  ]
+  const fetched = status?.rows.map((r) => r.fetchedAt).filter((t): t is number => t !== null) ?? []
+  const oldest = fetched.length ? Math.min(...fetched) : null
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="gap-3 p-3">
+        <div className="flex items-center gap-2 px-1">
+          <FileText className="size-5 text-primary" aria-hidden="true" />
+          <span className="font-semibold">GTE dashboard</span>
+        </div>
+        <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => d.update({ locale, view: ui.view })} />
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Locale</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {items.map((it) => (
+                <SidebarMenuItem key={it.view}>
+                  <SidebarMenuButton isActive={ui.view === it.view} onClick={() => d.update({ view: it.view })} disabled={!ui.locale && it.view !== 'overview' && it.view !== 'links'}>
+                    {it.icon}
+                    <span>{it.label}</span>
+                  </SidebarMenuButton>
+                  {it.badge != null && (
+                    <SidebarMenuBadge className={cn(it.alert && 'bg-amber-500/15 text-amber-700 dark:text-amber-400')}>{it.badge}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      {status && (
+        <SidebarFooter className="gap-2 p-3 text-xs text-muted-foreground">
+          <p>
+            Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}
+            {status.refreshing && ' · refreshing…'}
+          </p>
+          <p>Old core data refreshes when you use the page. Locale panels refresh with their own button.</p>
+          <Button size="sm" variant="outline" disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
+            <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
+          </Button>
+        </SidebarFooter>
+      )}
+    </Sidebar>
+  )
+}

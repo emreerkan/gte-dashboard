@@ -1,0 +1,129 @@
+import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import type { Dashboard } from '@/hooks/use-dashboard'
+import { derive } from '@/lib/derive'
+import { filterRows, formatAge, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
+import type { Row } from '@/lib/types'
+
+const MIN_AGE_MS = 120_000
+const COLS: { key: SortKey; label: string; num?: boolean }[] = [
+  { key: 'label', label: 'Project' },
+  { key: 'percent', label: '%', num: true },
+  { key: 'waiting', label: 'Waiting', num: true },
+  { key: 'untranslated', label: 'Untranslated', num: true },
+  { key: 'fuzzy', label: 'Fuzzy', num: true },
+  { key: 'age', label: 'Age', num: true },
+]
+
+function Count({ value, href }: { value: number | null; href: string | undefined }) {
+  if (value === null) return <span className="text-muted-foreground" />
+  if (value === 0 || !href) return <span className="text-muted-foreground">0</span>
+  return <a className="font-medium link" href={href}>{value.toLocaleString('en')}</a>
+}
+
+export function CoreView({ d }: { d: Dashboard }) {
+  const { ui, status } = d
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'work', dir: 'desc' })
+  if (!status) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
+  const x = derive(status, null, ui.branches, ui.order)
+  const rows = sortRows(filterRows(x.rows, ui.tab), sort.key, sort.dir)
+  const unknown = unknownNote(x.rows)
+  const now = d.now()
+  const paused = Boolean(status.pausedUntil)
+  const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'label' ? 'asc' : 'desc' }))
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Projects</CardTitle>
+        <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API; old data refreshes when you use the page.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs value={ui.tab} onValueChange={(v) => d.update({ tab: v as Tab })}>
+            <TabsList>
+              <TabsTrigger value="work">Needs work ({x.tabs.work})</TabsTrigger>
+              <TabsTrigger value="review">Review ({x.tabs.review})</TabsTrigger>
+              <TabsTrigger value="translate">Translate ({x.tabs.translate})</TabsTrigger>
+              <TabsTrigger value="all">All ({x.tabs.all})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Branches</span>
+            <ToggleGroup type="single" variant="outline" size="sm" value={ui.branches} onValueChange={(v) => v && d.update({ branches: v as 'latest' | 'all' })}>
+              <ToggleGroupItem value="latest">Latest 3</ToggleGroupItem>
+              <ToggleGroupItem value="all">All</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+        </div>
+        {unknown && ui.tab !== 'all' && <p className="text-sm text-amber-700 dark:text-amber-400">{unknown}</p>}
+        <div className="overflow-x-auto rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {COLS.map((c) => (
+                  <TableHead key={c.key} className={c.num ? 'text-right' : ''} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <button type="button" className="inline-flex items-center gap-1 font-medium" onClick={() => onSort(c.key)}>
+                      {c.label}
+                      {sort.key === c.key && (sort.dir === 'asc' ? <ArrowUp className="size-3" aria-hidden="true" /> : <ArrowDown className="size-3" aria-hidden="true" />)}
+                    </button>
+                  </TableHead>
+                ))}
+                <TableHead><span className="sr-only">Refresh</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => <CoreRow key={r.path} r={r} now={now} paused={paused} onRefresh={() => d.refreshProject(r.path)} />)}
+            </TableBody>
+          </Table>
+        </div>
+        {rows.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {ui.tab === 'all' ? 'No projects.' : unknown ? 'Nothing to do among the projects with data.' : 'Nothing to do in this view.'}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function CoreRow({ r, now, paused, onRefresh }: { r: Row; now: number; paused: boolean; onRefresh: () => void }) {
+  const recent = r.fetchedAt !== null && now - r.fetchedAt <= MIN_AGE_MS
+  return (
+    <TableRow>
+      <TableCell className="whitespace-normal">
+        {r.links ? <a className="link" href={r.links.set}>{r.label}</a> : r.label}
+      </TableCell>
+      {r.state === 'ok' ? (
+        <>
+          <TableCell className="text-right tabular-nums">{r.percent}%</TableCell>
+          <TableCell className="text-right tabular-nums"><Count value={r.waiting} href={r.links?.waiting} /></TableCell>
+          <TableCell className="text-right tabular-nums"><Count value={r.untranslated} href={r.links?.untranslated} /></TableCell>
+          <TableCell className="text-right tabular-nums"><Count value={r.fuzzy} href={r.links?.fuzzy} /></TableCell>
+        </>
+      ) : (
+        <TableCell colSpan={4} className="text-right text-muted-foreground">
+          {r.state === 'no-set' ? 'no set' : r.state === 'loading' ? 'loading…' : `error: ${r.error}`}
+        </TableCell>
+      )}
+      <TableCell className="text-right tabular-nums">
+        {r.fetchedAt !== null && (
+          <span className={r.stale ? 'inline-flex items-center gap-1 text-amber-700 dark:text-amber-400' : ''} title={r.stale ? `Last refresh failed: ${r.error}` : undefined}>
+            {r.stale && <AlertTriangle className="size-3.5" aria-hidden="true" />}
+            {formatAge(now - r.fetchedAt)}
+          </span>
+        )}
+      </TableCell>
+      <TableCell className="w-10">
+        <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent} onClick={onRefresh}>
+          <RefreshCw aria-hidden="true" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  )
+}
