@@ -24,11 +24,11 @@ function setup(paths: string[], respond: (path: string) => HttpResult = () => ({
     await new Promise((r) => setImmediate(r))
     t += 3500
     inFlight--
-    return respond(url.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/\?_=\d+$/, ''))
+    return respond(url.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   }
   const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
   const r = createRefresher({ get, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {} })
-  const fetched = () => urls.map((u) => u.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/\?_=\d+$/, ''))
+  const fetched = () => urls.map((u) => u.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   return { r, store, urls, fetched, clock: { get: () => t, set: (v: number) => { t = v } }, maxInFlight: () => maxInFlight }
 }
 
@@ -71,11 +71,15 @@ test('refreshOne jumps the queue and respects MIN_AGE', async () => {
   assert.deepEqual(h.fetched(), ['c', 'b', 'a'])
 })
 
-test('URL has trailing slash and cache-bust query', async () => {
+test('URL has a trailing slash; the cache-bust query only for buttons', async () => {
   const h = setup(['wp/dev'])
   h.r.onPageView()
   await h.r.idle()
-  assert.match(h.urls[0], /^https:\/\/translate\.wordpress\.org\/api\/projects\/wp\/dev\/\?_=\d+$/)
+  assert.equal(h.urls[0], 'https://translate.wordpress.org/api/projects/wp/dev/')
+  h.clock.set(h.clock.get() + 3 * MIN)
+  h.r.refreshOne('wp/dev')
+  await h.r.idle()
+  assert.match(h.urls[1], /^https:\/\/translate\.wordpress\.org\/api\/projects\/wp\/dev\/\?_=\d+$/)
 })
 
 test('429 pauses all fetches for max(15 min, Retry-After)', async () => {
@@ -205,4 +209,27 @@ test('an unexpected throw does not leave the queue stuck', async () => {
   h.r.onPageView()
   await h.r.idle()
   assert.ok(store.get('b')?.sets && store.get('c')?.sets, 'b and c fetched on the next page view')
+})
+
+test('page views read the upstream edge cache; refresh buttons bypass it', async () => {
+  const h = setup(['a', 'b', 'c'])
+  h.r.onPageView()
+  await h.r.idle()
+  assert.ok(h.urls.every((u) => u.endsWith('/')), h.urls.join(' '))
+  h.clock.set(h.clock.get() + 3 * MIN)
+  h.urls.length = 0
+  h.r.refreshAll()
+  await h.r.idle()
+  assert.equal(h.urls.length, 3)
+  assert.ok(h.urls.every((u) => /\/\?_=\d+$/.test(u)), h.urls.join(' '))
+})
+
+test('a button press upgrades a path a page view already queued', async () => {
+  const h = setup(['a', 'b', 'c'])
+  h.r.onPageView()
+  h.r.refreshOne('c')
+  h.r.refreshAll()
+  await h.r.idle()
+  assert.deepEqual(h.fetched(), ['c', 'a', 'b'])
+  assert.ok(h.urls.every((u) => /\?_=\d+$/.test(u)), h.urls.join(' '))
 })

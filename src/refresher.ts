@@ -24,6 +24,8 @@ export function createRefresher(o: RefresherOptions) {
   const now = o.now ?? Date.now
   const log = o.log ?? console.log
   const queue: string[] = []
+  /** Queued paths that must bypass the upstream edge cache (a person pressed a refresh button). */
+  const bust = new Set<string>()
   let current: string | null = null
   let running: Promise<void> | null = null
   let pausedUntil: number | null = null
@@ -42,11 +44,12 @@ export function createRefresher(o: RefresherOptions) {
   }
   const isQueued = (path: string) => path === current || queue.includes(path)
 
-  function enqueueStale(minAgeMs: number): void {
+  function enqueueStale(minAgeMs: number, bypassCache: boolean): void {
     if (paused()) return
-    const stale = o.projects()
-      .map((p) => p.path)
-      .filter((p) => !isQueued(p) && olderThan(p, minAgeMs))
+    const old = o.projects().map((p) => p.path).filter((p) => olderThan(p, minAgeMs))
+    if (bypassCache) for (const p of old) if (p !== current) bust.add(p)
+    const stale = old
+      .filter((p) => !isQueued(p))
       .sort((a, b) => (lastAttempt(a) ?? -Infinity) - (lastAttempt(b) ?? -Infinity))
     if (stale.length === 0) return
     queue.push(...stale)
@@ -60,11 +63,14 @@ export function createRefresher(o: RefresherOptions) {
   function pause(retryAfterMs: number | undefined): void {
     pausedUntil = now() + Math.max(PAUSE_MS, retryAfterMs ?? 0)
     queue.length = 0
+    bust.clear()
     log(`refresh: paused until ${new Date(pausedUntil).toISOString()}`)
   }
 
   async function fetchOne(path: string): Promise<boolean> {
-    const r = await o.get(`${API_BASE}${path}/?_=${now()}`)
+    // Without the query the edge cache may answer (TTL ~15 min): cheap for the upstream.
+    const url = bust.delete(path) ? `${API_BASE}${path}/?_=${now()}` : `${API_BASE}${path}/`
+    const r = await o.get(url)
     if (r.ok) {
       let sets
       try {
@@ -104,6 +110,7 @@ export function createRefresher(o: RefresherOptions) {
     } catch (err) {
       // Drop the rest of this run; the next page view queues what is still stale.
       queue.length = 0
+      bust.clear()
       log(`refresh: run failed: ${(err as Error).message}`)
     } finally {
       current = null
@@ -113,18 +120,19 @@ export function createRefresher(o: RefresherOptions) {
   }
 
   return {
-    /** A page was opened: refresh projects older than MAX_AGE. */
+    /** A person used the page: refresh projects older than MAX_AGE, through the edge cache. */
     onPageView(): void {
-      enqueueStale(MAX_AGE_MS)
+      enqueueStale(MAX_AGE_MS, false)
     },
-    /** Header refresh button: refresh projects older than MIN_AGE. */
+    /** Header refresh button: refresh projects older than MIN_AGE, bypassing the edge cache. */
     refreshAll(): void {
-      enqueueStale(MIN_AGE_MS)
+      enqueueStale(MIN_AGE_MS, true)
     },
     /** Row refresh button: put one project at the front if older than MIN_AGE. */
     refreshOne(path: string): boolean {
       if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, MIN_AGE_MS)) return false
       if (path === current) return true
+      bust.add(path)
       const i = queue.indexOf(path)
       if (i !== -1) queue.splice(i, 1)
       queue.unshift(path)

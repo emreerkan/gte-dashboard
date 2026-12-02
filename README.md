@@ -20,8 +20,9 @@ interacts with the page (mouse, scroll, key, touch), the page asks the server on
 (then at most every 15 minutes) to refresh projects whose data is older than 15
 minutes. Crawlers and link previews that only load the page cause no upstream
 requests. The server refreshes in the background through one serial queue: one
-request at a time, at least 3 s apart (`GAP_MS`), with a cache-busting query (the
-upstream edge cache keeps answers for 15 minutes). One API answer holds every
+request at a time, at least 3 s apart (`GAP_MS`). These refreshes read through the upstream edge
+cache (it keeps answers for 15 minutes), so data can be up to ~30 minutes old;
+the refresh buttons add a cache-busting query. One API answer holds every
 locale, so one GTE's visit refreshes the data for everyone. A per-row button
 refreshes one project if it is older than 2 minutes.
 
