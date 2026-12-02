@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -190,6 +190,17 @@ export function useDashboard() {
     }
   }, [loadStatus, loadExtras])
 
+  // One translate.wordpress.org pause for every button. A pause seen by one poll reloads the
+  // other, and both reload when it ends (no poll runs while nothing is loading).
+  const pausedUntil = activePause(status?.pausedUntil, extras?.pausedUntil, Date.now() + skew)
+  useEffect(() => { if (status?.pausedUntil) void loadExtras() }, [status?.pausedUntil, loadExtras])
+  useEffect(() => { if (extras?.pausedUntil) void loadStatus() }, [extras?.pausedUntil, loadStatus])
+  useEffect(() => {
+    if (!pausedUntil) return
+    const id = window.setTimeout(() => { void loadStatus(); void loadExtras() }, Math.max(0, pausedUntil - (Date.now() + skew)) + 1000)
+    return () => window.clearTimeout(id)
+  }, [pausedUntil, skew, loadStatus, loadExtras])
+
   // Another tab changed the list.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => { if (e.key === HIDDEN_KEY) setHiddenAll(readHidden()) }
@@ -233,7 +244,7 @@ export function useDashboard() {
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
 
-  return { ui, update, locales, status, extras, error, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, locales, status, extras, error, pausedUntil, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

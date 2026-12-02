@@ -138,7 +138,7 @@ test('the gap also holds across a restart: lastRequestAt from saved state; each 
   assert.deepEqual(ends, [52_100])
 })
 
-test('a 429 logs the traffic before it: pages and API calls in the last 5 and 15 min', async () => {
+test('a 429 logs the traffic before it: pages and API calls in the last 5, 15 and 60 min', async () => {
   let t = 0
   const lines: string[] = []
   const answers = [ok(), ok(), ok(), status(429)]
@@ -151,5 +151,5 @@ test('a 429 logs the traffic before it: pages and API calls in the last 5 and 15
   const r = await client.get('https://translate.wordpress.org/locale/tr/default/stats/plugins/')
   assert.equal(r.status, 429)
   assert.equal(!r.ok && r.error, 'HTTP 429 (no Retry-After)', 'the row error stays short')
-  assert.deepEqual(lines, ['translate.wordpress.org: 429 on a page; sent in the last 5 min: 2 pages, 1 API call; last 15 min: 2 pages, 2 API calls'])
+  assert.deepEqual(lines, ['translate.wordpress.org: 429 on a page; sent in the last 5 min: 2 pages, 1 API call; last 15 min: 2 pages, 2 API calls; last 60 min: 2 pages, 2 API calls'])
 })

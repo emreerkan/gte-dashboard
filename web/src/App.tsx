@@ -18,8 +18,8 @@ const TITLES: Record<View, string> = {
 
 export default function App() {
   const d = useDashboard()
-  const { ui, status, extras } = d
-  const paused = status?.pausedUntil ?? extras?.pausedUntil ?? null
+  const { ui, status } = d
+  const paused = d.pausedUntil
   const view: View = ui.locale || ui.view === 'links' ? ui.view : 'overview'
   return (
     <SidebarProvider>

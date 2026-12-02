@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -218,4 +218,14 @@ test('queueText: the locale queue line under the button', () => {
   assert.equal(queueText({ ahead: 0, etaMs: 60_000 }), 'Loading · about 1 min left')
   assert.equal(queueText({ ahead: 1, etaMs: 150_000 }), 'Queued · 1 request ahead · about 3 min left')
   assert.equal(queueText({ ahead: 14, etaMs: 30_000 }), 'Queued · 14 requests ahead · less than 1 min left')
+})
+
+test('activePause: one pause for the whole page, the later of status and extras; past ones do not count', () => {
+  const now = 1_800_000_000_000
+  assert.equal(activePause(null, null, now), null)
+  assert.equal(activePause(now + 60_000, null, now), now + 60_000, 'a pause seen only by the core status')
+  assert.equal(activePause(null, now + 60_000, now), now + 60_000, 'a pause seen only by the panels')
+  assert.equal(activePause(now + 60_000, now + 120_000, now), now + 120_000)
+  assert.equal(activePause(now - 1, now - 5, now), null, 'an ended pause is no pause')
+  assert.equal(activePause(undefined, now - 1, now), null)
 })

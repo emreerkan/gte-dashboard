@@ -67,7 +67,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
             Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}
             {old && !status.refreshing && <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">Old</Badge>}
           </p>
-          {status.progress && !status.pausedUntil && (
+          {status.progress && !d.pausedUntil && (
             <div className="grid gap-1.5" role="status" aria-live="polite">
               <p className="text-foreground">
                 Updating {status.progress.done} of {status.progress.total} · {formatEta(status.progress.etaMs)}
@@ -75,16 +75,16 @@ export function AppSidebar({ d }: { d: Dashboard }) {
               <Progress value={(100 * status.progress.done) / Math.max(1, status.progress.total)} aria-label="Core data refresh" />
             </div>
           )}
-          {status.pausedUntil && (
+          {d.pausedUntil && (
             <p className="text-amber-700 dark:text-amber-400" role="status">
-              translate.wordpress.org asked us to wait · resumes at {new Date(status.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              translate.wordpress.org asked us to wait · resumes at {new Date(d.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
           )}
           <p>
             {status.autoRefresh ? 'Old core data also refreshes when you use the page.' : 'Core data refreshes when someone presses Refresh core data; one refresh serves every locale.'}{' '}
             Refresh locale data loads every panel of this locale; each panel also has its own button.
           </p>
-          <Button size="sm" variant={old && !status.refreshing && !status.pausedUntil ? 'default' : 'outline'} disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
+          <Button size="sm" variant={old && !status.refreshing && !d.pausedUntil ? 'default' : 'outline'} disabled={status.refreshing || Boolean(d.pausedUntil)} onClick={d.refreshAll}>
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
           </Button>
           {ui.locale && <LocaleRefreshButton d={d} />}
@@ -96,7 +96,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
 
 /** Every locale panel (requests, plugins, themes, top 500) in one press. */
 function LocaleRefreshButton({ d }: { d: Dashboard }) {
-  const s = localeRefresh(d.extras, d.now())
+  const s = localeRefresh(d.extras && { ...d.extras, pausedUntil: d.pausedUntil }, d.now())
   const queued = queueText(d.extras?.queue)
   return (
     <>

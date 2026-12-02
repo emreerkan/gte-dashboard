@@ -59,14 +59,14 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
     opts.onRequestEnd?.(lastEnd)
   }
   const log = opts.log ?? console.log
-  /** Requests sent in the last 15 min, to describe the traffic when a 429 comes. */
+  /** Requests sent in the last 60 min, to describe the traffic when a 429 comes. */
   let sent: { at: number; kind: 'page' | 'api' }[] = []
   function traffic(kind: 'page' | 'api'): string {
     const t = now()
-    sent = sent.filter((s) => t - s.at <= 15 * MIN)
+    sent = sent.filter((s) => t - s.at <= 60 * MIN)
     const count = (k: 'page' | 'api', win: number) => sent.filter((s) => s.kind === k && t - s.at <= win).length
     const part = (win: number) => `${plural(count('page', win), 'page', 'pages')}, ${plural(count('api', win), 'API call', 'API calls')}`
-    return `${name}: 429 on ${kind === 'page' ? 'a page' : 'an API call'}; sent in the last 5 min: ${part(5 * MIN)}; last 15 min: ${part(15 * MIN)}`
+    return `${name}: 429 on ${kind === 'page' ? 'a page' : 'an API call'}; sent in the last 5 min: ${part(5 * MIN)}; last 15 min: ${part(15 * MIN)}; last 60 min: ${part(60 * MIN)}`
   }
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()

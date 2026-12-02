@@ -37,7 +37,7 @@ export function CoreView({ d }: { d: Dashboard }) {
   const hiddenSet = new Set(d.hidden)
   const unknown = unknownNote(x.rows)
   const now = d.now()
-  const paused = Boolean(status.pausedUntil)
+  const paused = Boolean(d.pausedUntil)
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'label' ? 'asc' : 'desc' }))
 
   return (

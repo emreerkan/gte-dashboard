@@ -229,3 +229,12 @@ export function queueText(q: { ahead: number; etaMs: number } | null | undefined
   const eta = formatEta(q.etaMs)
   return q.ahead === 0 ? `Loading · ${eta}` : `Queued · ${q.ahead} request${q.ahead === 1 ? '' : 's'} ahead · ${eta}`
 }
+
+/**
+ * The core status and the locale panels report the same translate.wordpress.org pause, but
+ * each is polled on its own. The page uses the later one for every button; past ones are none.
+ */
+export function activePause(a: number | null | undefined, b: number | null | undefined, now: number): number | null {
+  const until = Math.max(a ?? 0, b ?? 0)
+  return until > now ? until : null
+}
