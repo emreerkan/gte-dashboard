@@ -22,7 +22,7 @@ export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null; publicUrl: string | null } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   return {
     port: Number(e.PORT ?? 3030),
@@ -35,5 +35,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     autoRefresh: e.AUTO_REFRESH === '1',
     // Night run time in UTC (HH:MM); `off` turns it off.
     nightly: parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
+    // The public address (e.g. https://example.org/gte-dashboard), for the share preview image.
+    publicUrl: /^https?:\/\/[^\s"'<>]+$/.test(e.PUBLIC_URL ?? '') ? e.PUBLIC_URL! : null,
   }
 }

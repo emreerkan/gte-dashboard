@@ -1,0 +1,99 @@
+<!doctype html>
+<!--
+  Source of web/public/og-image.png (1200x630, the Open Graph size). Render it again with:
+  npm run og-image
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: 'Geist';
+    src: url('../web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: 'Geist', sans-serif;
+    color: #fafafa;
+    background:
+      radial-gradient(900px 500px at 85% 15%, rgba(245, 158, 11, 0.10), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(255, 255, 255, 0.05), transparent 60%),
+      #0a0a0a;
+    display: grid;
+    grid-template-columns: 1fr 520px;
+    gap: 56px;
+    padding: 72px 72px 64px 80px;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(800px 500px at 30% 40%, black, transparent 75%);
+  }
+  .left { display: flex; flex-direction: column; position: relative; }
+  .brand { display: flex; align-items: center; gap: 16px; font-size: 26px; font-weight: 500; color: #d4d4d4; }
+  .brand svg { width: 52px; height: 52px; }
+  h1 { margin-top: 44px; font-size: 70px; line-height: 1.02; font-weight: 650; letter-spacing: -0.035em; }
+  h1 span { color: #fbbf24; }
+  p.sub { margin-top: 24px; font-size: 26px; line-height: 1.35; color: #a3a3a3; max-width: 500px; }
+  .foot { margin-top: auto; display: flex; align-items: center; gap: 14px; font-size: 22px; color: #737373; }
+  .foot b { color: #e5e5e5; font-weight: 500; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: #525252; }
+
+  .right { position: relative; display: flex; flex-direction: column; gap: 18px; padding-top: 6px; }
+  .card {
+    background: rgba(23, 23, 23, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .stat { padding: 18px 18px 16px; }
+  .stat .k { font-size: 15px; color: #a3a3a3; }
+  .stat .v { margin-top: 6px; font-size: 40px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat .v.amber { color: #fbbf24; }
+  .stat .u { font-size: 14px; color: #737373; margin-top: 2px; }
+  .table { padding: 8px 22px 10px; }
+  .row { display: grid; grid-template-columns: 1fr 64px 92px; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 18px; }
+  .row:last-child { border-bottom: 0; }
+  .row.head { font-size: 14px; color: #737373; padding: 12px 0 10px; }
+  .name { color: #e5e5e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pct { text-align: right; color: #a3a3a3; font-variant-numeric: tabular-nums; }
+  .wait { text-align: right; font-variant-numeric: tabular-nums; }
+  .wait.on { color: #fbbf24; font-weight: 600; }
+  .wait.off { color: #525252; }
+  .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #e5e5e5; border-radius: 2px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#262626"/><path d="M10 9h8l4 4v10a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12.5 17h7M12.5 20.5h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+      GTE dashboard
+    </div>
+    <h1>What needs<br>translating <span>today?</span></h1>
+    <p class="sub">Core projects, open requests, plugins, themes and the top 500 for your locale, on one page.</p>
+    <div class="foot"><b>For WordPress GTEs</b><span class="dot"></span>Every locale</div>
+  </div>
+
+  <div class="right">
+    <div class="stats">
+      <div class="card stat"><div class="k">Projects</div><div class="v amber">12</div><div class="u">need work</div></div>
+      <div class="card stat"><div class="k">Requests</div><div class="v">4</div><div class="u">open</div></div>
+      <div class="card stat"><div class="k">Top 500</div><div class="v">318</div><div class="u">at 90%+</div></div>
+    </div>
+    <div class="card table">
+      <div class="row head"><div>Project</div><div class="pct">%</div><div class="wait">Waiting</div></div>
+      <div class="row"><div><div class="name">WordPress (dev)</div><div class="bar"><i style="width:97%"></i></div></div><div class="pct">97%</div><div class="wait on">23</div></div>
+      <div class="row"><div><div class="name">WordPress (dev) — Admin</div><div class="bar"><i style="width:94%"></i></div></div><div class="pct">94%</div><div class="wait on">8</div></div>
+      <div class="row"><div><div class="name">Gutenberg</div><div class="bar"><i style="width:89%"></i></div></div><div class="pct">89%</div><div class="wait on">41</div></div>
+      <div class="row"><div><div class="name">Meta: Learn WordPress</div><div class="bar"><i style="width:100%"></i></div></div><div class="pct">100%</div><div class="wait off">0</div></div>
+    </div>
+  </div>
+</body>
+</html>

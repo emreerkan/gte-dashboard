@@ -99,6 +99,7 @@ Environment:
 | `HOST` | `127.0.0.1` | |
 | `AUTO_REFRESH` | off | `1`: old core data also refreshes when a person uses the page |
 | `NIGHTLY_UTC` | `23:18` | night run time (UTC, `HH:MM`); `off` turns it off |
+| `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |

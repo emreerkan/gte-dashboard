@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 3000, autoRefresh: false, nightly: { h: 23, m: 18 } })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 3000, autoRefresh: false, nightly: { h: 23, m: 18 }, publicUrl: null })
 })
 
 test('GAP_MS can slow the pace but never go below 3 s', () => {
@@ -20,4 +20,9 @@ test('AUTO_REFRESH=1 turns on the refresh on interaction; anything else leaves i
 test('NIGHTLY_UTC sets the night run time; off or a bad value turns it off', () => {
   assert.deepEqual(env({ NIGHTLY_UTC: '02:30' }).nightly, { h: 2, m: 30 })
   for (const v of ['off', '', '25:00']) assert.equal(env({ NIGHTLY_UTC: v }).nightly, null, v)
+})
+
+test('PUBLIC_URL must be an http(s) URL', () => {
+  assert.equal(env({ PUBLIC_URL: 'https://example.org/gte-dashboard' }).publicUrl, 'https://example.org/gte-dashboard')
+  for (const v of ['', 'example.org', 'javascript:alert(1)', 'https://a b', 'https://x.org/"><script>']) assert.equal(env({ PUBLIC_URL: v }).publicUrl, null, v)
 })

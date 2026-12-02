@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { createServer } from '../src/server.ts'
+import { createServer, withPublicUrl } from '../src/server.ts'
 import { createStore } from '../src/store.ts'
 import { parseAnswer } from '../src/sets.ts'
 import type { Refresher } from '../src/refresher.ts'
@@ -206,3 +206,20 @@ test('HEAD works on static files and locales', async () => {
   }
 })
 
+
+test('withPublicUrl: fills the absolute URLs of the share tags, or drops those tags without PUBLIC_URL', () => {
+  const html = [
+    '<head>',
+    '    <meta property="og:title" content="GTE dashboard" />',
+    '    <meta property="og:url" content="__PUBLIC_URL__/" />',
+    '    <meta property="og:image" content="__PUBLIC_URL__/og-image.png" />',
+    '</head>',
+  ].join('\n')
+  const on = withPublicUrl(html, 'https://example.org/gte-dashboard')
+  assert.match(on, /og:url" content="https:\/\/example.org\/gte-dashboard\/"/)
+  assert.match(on, /og:image" content="https:\/\/example.org\/gte-dashboard\/og-image.png"/)
+  const off = withPublicUrl(html, null)
+  assert.doesNotMatch(off, /__PUBLIC_URL__|og:url|og:image/)
+  assert.match(off, /og:title/)
+  assert.equal(withPublicUrl(html, 'https://example.org/x/'), withPublicUrl(html, 'https://example.org/x'), 'a trailing slash does not matter')
+})

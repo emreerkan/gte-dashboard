@@ -88,7 +88,7 @@ if (!existsSync(join(publicDir, 'index.html'))) {
   console.error(`gte-dashboard: ${publicDir}/index.html is missing; run \`npm run build\` first`)
   process.exit(1)
 }
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, onActivity })
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, onActivity, publicUrl: cfg.publicUrl })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()

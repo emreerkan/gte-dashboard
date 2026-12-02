@@ -17,6 +17,8 @@ export type ServerDeps = {
   now?: () => number
   /** Refresh old core data when a person interacts with the page (POST /api/view). Default off. */
   autoRefresh?: boolean
+  /** The public address of the page (PUBLIC_URL), for the absolute URLs of the share tags. */
+  publicUrl?: string | null
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -55,6 +57,15 @@ type StaticFile = { body: Buffer; type: string; immutable: boolean }
  * Reads the build (index.html + content-hashed assets/) once at startup. Only these files
  * are ever served, so nothing outside the build directory can be reached.
  */
+/**
+ * Share previews (Slack, social sites) need absolute URLs. index.html holds `__PUBLIC_URL__`;
+ * without a public URL the lines that need it are dropped and the other share tags stay.
+ */
+export function withPublicUrl(html: string, publicUrl: string | null): string {
+  if (publicUrl) return html.replaceAll('__PUBLIC_URL__', publicUrl.replace(/\/+$/, ''))
+  return html.split('\n').filter((l) => !l.includes('__PUBLIC_URL__')).join('\n')
+}
+
 function loadStatic(dir: string, prefix = ''): Map<string, StaticFile> {
   const out = new Map<string, StaticFile>()
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -73,6 +84,8 @@ function loadStatic(dir: string, prefix = ''): Map<string, StaticFile> {
 export function createServer(d: ServerDeps): http.Server {
   const now = d.now ?? Date.now
   const files = loadStatic(d.publicDir)
+  const index = files.get('/index.html')
+  if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const raw = req.url ?? '/'

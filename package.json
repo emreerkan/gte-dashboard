@@ -12,6 +12,7 @@
     "build": "npm --prefix web run build",
     "dev:web": "npm --prefix web run dev",
     "test": "node --test",
+    "og-image": "\"${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}\" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=2000 --screenshot=web/public/og-image.png \"file://$PWD/scripts/og-image.html\"",
     "typecheck": "tsc --noEmit && npm --prefix web exec -- tsc -b --noEmit"
   },
   "devDependencies": {
