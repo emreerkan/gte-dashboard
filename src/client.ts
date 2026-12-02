@@ -1,0 +1,73 @@
+import { ATTEMPTS, BACKOFF_MS, GAP_MS, MAX_NETWORK_FAILURES, RETRY_AFTER_CAP_MS, TIMEOUT_MS, USER_AGENT } from './config.ts'
+
+export type HttpResult =
+  | { ok: true; status: number; body: string }
+  | { ok: false; status?: number; error: string; retryAfterMs?: number; breaker?: boolean }
+
+export type ClientDeps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number }
+export type Client = { get(url: string): Promise<HttpResult> }
+
+function parseRetryAfter(value: string | null, nowMs: number): number | undefined {
+  if (value === null) return undefined
+  const v = value.trim()
+  let ms: number
+  if (/^\d+$/.test(v)) ms = Number(v) * 1000
+  else {
+    const at = Date.parse(v)
+    if (Number.isNaN(at)) return undefined
+    ms = Math.max(0, at - nowMs)
+  }
+  return Math.min(ms, RETRY_AFTER_CAP_MS)
+}
+
+/**
+ * Polite client for translate.wordpress.org (adapted from polyglots-data's
+ * wporg client). Requests never overlap: each get() waits for the previous
+ * one and keeps GAP_MS between the end of one request and the start of the
+ * next. 429 and 5xx are retried with backoff; after MAX_NETWORK_FAILURES
+ * consecutive network failures every call fails fast (breaker).
+ */
+export function createClient(deps: ClientDeps = {}): Client {
+  const doFetch = deps.fetch ?? ((input: string, init?: RequestInit) => globalThis.fetch(input, init))
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const now = deps.now ?? Date.now
+  let lastEnd = Number.NEGATIVE_INFINITY
+  let networkFailures = 0
+  let queue: Promise<unknown> = Promise.resolve()
+
+  async function attempt(url: string): Promise<HttpResult> {
+    let last: HttpResult = { ok: false, error: 'not attempted' }
+    for (let i = 0; i < ATTEMPTS; i++) {
+      if (networkFailures >= MAX_NETWORK_FAILURES) {
+        return { ok: false, error: `translate.wordpress.org unreachable; stopped after ${MAX_NETWORK_FAILURES} network failures`, breaker: true }
+      }
+      const wait = lastEnd + GAP_MS - now()
+      if (wait > 0) await sleep(wait)
+      let retryAfter: number | undefined
+      try {
+        const res = await doFetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) })
+        networkFailures = 0
+        const body = await res.text()
+        lastEnd = now()
+        if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, body }
+        if (res.status !== 429 && res.status < 500) return { ok: false, status: res.status, error: `HTTP ${res.status}` }
+        retryAfter = parseRetryAfter(res.headers.get('retry-after'), now())
+        last = { ok: false, status: res.status, error: `HTTP ${res.status} after ${ATTEMPTS} attempts`, retryAfterMs: retryAfter }
+      } catch (err) {
+        lastEnd = now()
+        networkFailures++
+        last = { ok: false, error: `${err instanceof Error ? err.message : String(err)} after ${ATTEMPTS} attempts` }
+      }
+      if (i < ATTEMPTS - 1) await sleep(retryAfter ?? BACKOFF_MS[Math.min(i, BACKOFF_MS.length - 1)])
+    }
+    return last
+  }
+
+  return {
+    get(url) {
+      const run = queue.then(() => attempt(url))
+      queue = run.catch(() => undefined)
+      return run
+    },
+  }
+}

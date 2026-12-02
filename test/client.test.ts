@@ -1,0 +1,93 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createClient } from '../src/client.ts'
+
+type Call = { url: string; headers: Record<string, string>; start: number }
+
+/** Fake clock, sleep and fetch. `responses` is consumed in order; a string means "throw". */
+function harness(responses: (Response | string)[]) {
+  let t = 0
+  const sleeps: number[] = []
+  const calls: Call[] = []
+  let inFlight = 0
+  let maxInFlight = 0
+  const fetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, headers: Object.fromEntries(new Headers(init?.headers).entries()), start: t })
+    inFlight++
+    maxInFlight = Math.max(maxInFlight, inFlight)
+    await Promise.resolve()
+    t += 100 // each request takes 100 ms of fake time
+    inFlight--
+    const r = responses.shift()
+    if (r === undefined) throw new Error('no more responses')
+    if (typeof r === 'string') throw new Error(r)
+    return r
+  }) as unknown as typeof globalThis.fetch
+  const sleep = async (ms: number) => { sleeps.push(ms); t += ms }
+  const client = createClient({ fetch, sleep, now: () => t })
+  return { client, sleeps, calls, maxInFlight: () => maxInFlight }
+}
+
+const ok = () => new Response('{"translation_sets":[]}', { status: 200 })
+const status = (s: number, headers: Record<string, string> = {}) => new Response('x', { status: s, headers })
+
+test('sends the User-Agent and no Origin', async () => {
+  const h = harness([ok()])
+  const r = await h.client.get('https://example.test/a/')
+  assert.equal(r.ok, true)
+  assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+ada.tools/gte-dashboard)')
+  assert.equal('origin' in h.calls[0].headers, false)
+})
+
+test('keeps 3 s between end and next start, never concurrent', async () => {
+  const h = harness([ok(), ok(), ok()])
+  await Promise.all([h.client.get('u1'), h.client.get('u2'), h.client.get('u3')])
+  assert.equal(h.maxInFlight(), 1)
+  // first ends at 100, second starts at >= 3100; second ends at 3200, third starts at >= 6200
+  assert.ok(h.calls[1].start >= 3100, `second started at ${h.calls[1].start}`)
+  assert.ok(h.calls[2].start >= 6200, `third started at ${h.calls[2].start}`)
+})
+
+test('retries 5xx with 10/30/90 s then gives up', async () => {
+  const h = harness([status(503), status(503), status(503), status(503)])
+  const r = await h.client.get('u')
+  assert.equal(h.calls.length, 4)
+  assert.equal(r.ok, false)
+  assert.equal(r.ok === false && r.status, 503)
+  for (const ms of [10_000, 30_000, 90_000]) assert.ok(h.sleeps.includes(ms), `sleeps ${h.sleeps}`)
+})
+
+test('honors Retry-After capped at 5 min', async () => {
+  const h = harness([status(429, { 'retry-after': '600' }), ok()])
+  const r = await h.client.get('u')
+  assert.equal(r.ok, true)
+  assert.ok(h.sleeps.includes(300_000), `sleeps ${h.sleeps}`)
+})
+
+test('returns retryAfterMs on final 429', async () => {
+  const h = harness([1, 2, 3, 4].map(() => status(429, { 'retry-after': '120' })))
+  const r = await h.client.get('u')
+  assert.equal(r.ok, false)
+  assert.equal(r.ok === false && r.retryAfterMs, 120_000)
+})
+
+test('404 and 301 are not retried', async () => {
+  const h = harness([status(404), status(301, { location: 'https://example.test/a/' })])
+  const a = await h.client.get('u1')
+  const b = await h.client.get('u2')
+  assert.equal(h.calls.length, 2)
+  assert.equal(a.ok === false && a.status, 404)
+  assert.equal(b.ok === false && b.status, 301)
+})
+
+test('circuit breaker after 5 network failures', async () => {
+  const h = harness(['boom', 'boom', 'boom', 'boom', 'boom'])
+  const r1 = await h.client.get('u1') // 4 attempts, 4 failures
+  const r2 = await h.client.get('u2') // 1 more failure -> breaker
+  assert.equal(h.calls.length, 5)
+  assert.equal(r1.ok, false)
+  assert.equal(r2.ok === false && r2.breaker, true)
+  const r3 = await h.client.get('u3')
+  assert.equal(h.calls.length, 5, 'no fetch after the breaker opened')
+  assert.equal(r3.ok === false && r3.breaker, true)
+})
