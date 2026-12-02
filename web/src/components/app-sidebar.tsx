@@ -35,10 +35,15 @@ export function AppSidebar({ d }: { d: Dashboard }) {
   return (
     <Sidebar>
       <SidebarHeader className="gap-3 p-3">
-        <div className="flex items-center gap-2 px-1">
+        <a
+          href="./"
+          className="flex items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title="Start page: choose a locale"
+          onClick={(e) => { e.preventDefault(); d.goHome() }}
+        >
           <FileText className="size-5 text-primary" aria-hidden="true" />
           <span className="font-semibold">GTE dashboard</span>
-        </div>
+        </a>
         <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => d.update({ locale, view: ui.view })} />
       </SidebarHeader>
       <SidebarContent>

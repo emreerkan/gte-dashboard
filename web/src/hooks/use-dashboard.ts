@@ -19,6 +19,7 @@ const storedLocale = {
   get(): string | null { try { return localStorage.getItem(LOCALE_KEY) } catch { return null } },
   set(v: string): void { try { localStorage.setItem(LOCALE_KEY, v) } catch { /* not kept */ } },
   clear(v: string): void { try { if (localStorage.getItem(LOCALE_KEY) === v) localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to clear */ } },
+  forget(): void { try { localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to forget */ } },
 }
 
 /** The person's hidden projects per locale (their personal list); this browser only. */
@@ -92,6 +93,14 @@ export function useDashboard() {
       writeUrl(next)
       return next
     })
+  }, [])
+
+  /** The logo: forget the last locale and show the start page (locale picker), with a clean URL. */
+  const goHome = useCallback(() => {
+    storedLocale.forget()
+    const start: UiState = { locale: null, view: 'overview', tab: 'work', branches: 'latest', order: 'most' }
+    writeUrl(start)
+    setUi(start)
   }, [])
 
   const loadLocales = useCallback(async () => {
@@ -244,7 +253,7 @@ export function useDashboard() {
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
 
-  return { ui, update, locales, status, extras, error, pausedUntil, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {
