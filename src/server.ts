@@ -74,9 +74,14 @@ export function createServer(d: ServerDeps): http.Server {
     if (req.method === 'GET' && path === '/api/status') {
       const key = url.searchParams.get('locale') ?? ''
       if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
-      d.refresher.onPageView()
       const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
       return status ? json(res, 200, status) : json(res, 404, { error: 'unknown locale' })
+    }
+    // The page sends this only after a person interacts with it, so bots that only load the
+    // page (or poll /api/status) never cause upstream requests.
+    if (req.method === 'POST' && path === '/api/view') {
+      d.refresher.onPageView()
+      return json(res, 202, { queued: true })
     }
     if (req.method === 'POST' && path === '/api/refresh') {
       const p = url.searchParams.get('path')

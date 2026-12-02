@@ -44,13 +44,13 @@ function req(method: string, path: string): Promise<{ status: number; headers: h
   })
 }
 
-test('status triggers a page-view refresh', async () => {
+test('status reads data only: no upstream refresh', async () => {
   calls.length = 0
   const r = await req('GET', '/gte-dashboard/api/status?locale=it')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
   assert.match(String(r.headers['content-type']), /application\/json/)
-  assert.deepEqual(calls, ['view'])
+  assert.deepEqual(calls, [])
   const j = JSON.parse(r.body)
   assert.equal(j.locale.key, 'it')
   assert.equal(j.rows[0].waiting, 103)
@@ -74,6 +74,16 @@ test('refresh endpoints', async () => {
   assert.deepEqual(JSON.parse(b.body), { queued: true })
   assert.deepEqual(calls, ['all', 'one:wp/dev'])
   assert.equal((await req('GET', '/gte-dashboard/api/refresh')).status, 404)
+})
+
+test('POST /api/view starts the page-view refresh; GET does not', async () => {
+  calls.length = 0
+  const r = await req('POST', '/gte-dashboard/api/view')
+  assert.equal(r.status, 202)
+  assert.equal(r.headers['cache-control'], 'no-store')
+  assert.deepEqual(calls, ['view'])
+  assert.equal((await req('GET', '/gte-dashboard/api/view')).status, 404)
+  assert.deepEqual(calls, ['view'])
 })
 
 test('static route rejects traversal', async () => {

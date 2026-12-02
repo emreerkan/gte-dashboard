@@ -1,7 +1,10 @@
-import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from './logic.js?v=__V__'
+import { applyBranchFilter, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue } from './logic.js?v=__V__'
 
 const POLL_MS = 10_000
 const MIN_AGE_MS = 120_000
+/** Same as the server's MAX_AGE: the server ignores data younger than this anyway. */
+const VIEW_EVERY_MS = 900_000
+const INTERACTIONS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart']
 const TABS = ['work', 'review', 'translate', 'all']
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -16,6 +19,7 @@ const ui = {
   skew: 0, // server clock - client clock
   timer: null,
   requests: latestOnly(),
+  lastView: null, // when this tab last asked the server to refresh old data
 }
 
 /** One pending status reload at most. */
@@ -243,5 +247,17 @@ function wire() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadIn(0) })
 }
 
+/**
+ * Old data is refreshed only after a person interacts with the page (not on page load),
+ * so crawlers and link previews never cause requests to translate.wordpress.org.
+ */
+function onInteraction() {
+  const t = Date.now()
+  if (document.hidden || !viewDue(ui.lastView, t, VIEW_EVERY_MS)) return
+  ui.lastView = t
+  fetch('api/view', { method: 'POST' }).then(() => reloadIn(1000), () => {})
+}
+
 wire()
+for (const e of INTERACTIONS) window.addEventListener(e, onInteraction, { passive: true, capture: true })
 loadLocales().then(() => { render(); loadStatus() })

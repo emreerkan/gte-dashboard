@@ -108,3 +108,8 @@ export function unknownNote(rows) {
   if (n === 0) return null
   return n === 1 ? '1 project has no data yet; it may also need work.' : `${n} projects have no data yet; they may also need work.`
 }
+
+/** True when an interaction should ask the server to refresh old data (first time, then once per `everyMs`). */
+export function viewDue(last, now, everyMs) {
+  return last === null || now - last >= everyMs
+}

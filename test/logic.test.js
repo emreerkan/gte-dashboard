@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote } from '../public/logic.js'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue } from '../public/logic.js'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -94,4 +94,11 @@ test('unknownNote: rows without data are never reported as "nothing to do"', () 
   assert.equal(unknownNote(rows), '2 projects have no data yet; they may also need work.')
   assert.equal(unknownNote([r({ path: 'b', state: 'loading' })]), '1 project has no data yet; it may also need work.')
   assert.equal(unknownNote([r({ path: 'a' }), r({ path: 'd', state: 'no-set' })]), null)
+})
+
+test('viewDue: the first interaction asks for a refresh, then at most once per 15 min', () => {
+  const every = 900_000
+  assert.equal(viewDue(null, 1_000, every), true)
+  assert.equal(viewDue(1_000, 1_000 + every - 1, every), false)
+  assert.equal(viewDue(1_000, 1_000 + every, every), true)
 })

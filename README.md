@@ -15,17 +15,26 @@ one-click links into translate.wordpress.org.
 
 ## How data is fetched
 
-There is no cron. When someone opens the page and a project's data is older than
-15 minutes, the server refreshes it in the background through one serial queue:
-one request at a time, 3 s apart, with a cache-busting query (the upstream edge
-cache keeps answers for 15 minutes). One API answer holds every locale, so one
-GTE's visit refreshes the data for everyone. A per-row button refreshes one
-project if it is older than 2 minutes.
+There is no cron, and loading the page fetches nothing upstream. When a person
+interacts with the page (mouse, scroll, key, touch), the page asks the server once
+(then at most every 15 minutes) to refresh projects whose data is older than 15
+minutes. Crawlers and link previews that only load the page cause no upstream
+requests. The server refreshes in the background through one serial queue: one
+request at a time, at least 3 s apart (`GAP_MS`), with a cache-busting query (the
+upstream edge cache keeps answers for 15 minutes). One API answer holds every
+locale, so one GTE's visit refreshes the data for everyone. A per-row button
+refreshes one project if it is older than 2 minutes.
 
-Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`;
-429 and 5xx retried with 10/30/90 s backoff and `Retry-After` (cap 5 min); after
-a failed run nothing is fetched for at least 15 minutes. The request rate has a
-fixed ceiling (~18/min while a run is active), whatever the traffic.
+Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`. A 429
+is not retried: all requests pause for 15 minutes or `Retry-After`, whichever is
+longer. 401/403/407/451 and a non-JSON answer pause the same way. 5xx is retried
+after 10/30/90 s, then pauses. The request rate has a fixed ceiling
+(60 s / `GAP_MS` per minute while a run is active), whatever the traffic.
+
+translate.wordpress.org publishes no rate limit for its API. Measured: from a
+residential IP, a 3 s gap caused no 429; from a datacenter IP, the 8th request at
+a 3 s gap got a 429, and a 10 s gap caused none over a full run. Raise `GAP_MS` if
+your host gets 429s.
 
 Background and measurements: [`SPIKE.md`](SPIKE.md).
 
