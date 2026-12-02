@@ -33,9 +33,11 @@ export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
 export const PAUSE_STEPS_MS = [PAUSE_MS, 2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   // The public address (e.g. https://example.org/gte-dashboard): share preview image, User-Agent.
+  // `1`: serve the saved data only. No request goes to wordpress.org, and the night run is off.
+  const readOnly = e.READ_ONLY === '1'
   const publicUrl = /^https?:\/\/[^\s"'<>]+$/.test(e.PUBLIC_URL ?? '') ? e.PUBLIC_URL! : null
   return {
     port: Number(e.PORT ?? 3030),
@@ -46,8 +48,9 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     gapMs: Math.max(GAP_MS, Number(e.GAP_MS) || 0),
     // Off (owner, 2026-12-02): core data refreshes only with the buttons. `1` refreshes old data on interaction again.
     autoRefresh: e.AUTO_REFRESH === '1',
+    readOnly,
     // Night run time in UTC (HH:MM); `off` turns it off.
-    nightly: parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
+    nightly: readOnly ? null : parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
     publicUrl,
     userAgent: userAgent(publicUrl),
   }

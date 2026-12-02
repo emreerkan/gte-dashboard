@@ -89,6 +89,9 @@ export function AppSidebar({ d }: { d: Dashboard }) {
               translate.wordpress.org asked us to wait · resumes at {new Date(d.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
           )}
+          {d.readOnly ? (
+            <p className="text-amber-700 dark:text-amber-400" role="status">Read-only for now: refresh is off. You see the last saved data.</p>
+          ) : (<>
           <p>
             {status.autoRefresh ? 'Old core data also refreshes when you use the page.' : 'Core data refreshes when someone presses Refresh core data; one refresh serves every locale.'}{' '}
             Refresh locale data loads every panel of this locale; each panel also has its own button.
@@ -97,6 +100,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
           </Button>
           {ui.locale && <LocaleRefreshButton d={d} />}
+          </>)}
         </SidebarFooter>
       )}
     </Sidebar>

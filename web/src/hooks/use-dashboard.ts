@@ -201,7 +201,9 @@ export function useDashboard() {
 
   // One translate.wordpress.org pause for every button. A pause seen by one poll reloads the
   // other, and both reload when it ends (no poll runs while nothing is loading).
-  const pausedUntil = activePause(status?.pausedUntil, extras?.pausedUntil, Date.now() + skew)
+  // Read-only mode: no refresh at all, so a pause left over from before does not matter.
+  const readOnly = Boolean(status?.readOnly || extras?.readOnly)
+  const pausedUntil = readOnly ? null : activePause(status?.pausedUntil, extras?.pausedUntil, Date.now() + skew)
   useEffect(() => { if (status?.pausedUntil) void loadExtras() }, [status?.pausedUntil, loadExtras])
   useEffect(() => { if (extras?.pausedUntil) void loadStatus() }, [extras?.pausedUntil, loadStatus])
   useEffect(() => {
@@ -253,7 +255,7 @@ export function useDashboard() {
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

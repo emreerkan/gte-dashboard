@@ -95,7 +95,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             </TableHeader>
             <TableBody>
               {rows.map((r) => (
-                <CoreRow key={r.path} r={r} now={now} paused={paused} onRefresh={() => d.refreshProject(r.path)}
+                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} onRefresh={() => d.refreshProject(r.path)}
                   edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} />
               ))}
             </TableBody>
@@ -111,7 +111,7 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, onRefresh, edit }: { r: Row; now: number; paused: boolean; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
+function CoreRow({ r, now, paused, readOnly, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= MIN_AGE_MS
   return (
     <TableRow className={edit?.hidden ? 'opacity-50' : undefined}>
@@ -154,9 +154,9 @@ function CoreRow({ r, now, paused, onRefresh, edit }: { r: Row; now: number; pau
         )}
       </TableCell>
       <TableCell className="w-10">
-        <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
+        {!readOnly && <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
           <RefreshCw aria-hidden="true" />
-        </Button>
+        </Button>}
       </TableCell>
     </TableRow>
   )

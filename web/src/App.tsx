@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import { ThemeSwitcher } from '@/components/theme-switcher'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -34,6 +34,20 @@ export default function App() {
         </header>
         <main className="flex flex-col gap-4 p-4 md:p-6">
           {d.error && <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertDescription>{d.error}</AlertDescription></Alert>}
+          {d.readOnly && (
+            <Alert>
+              <AlertTriangle aria-hidden="true" />
+              <AlertTitle>Read-only for now: no new data</AlertTitle>
+              <AlertDescription>
+                <p>
+                  translate.wordpress.org limited the requests of this dashboard. We respect its limits, so we stopped every request to
+                  it, refresh buttons and the nightly update included. We are asking the WordPress.org systems team how this tool can
+                  fetch the data in a way they accept.
+                </p>
+                <p>Until then you see the last saved data. The update times show how old it is. Thank you for your patience.</p>
+              </AlertDescription>
+            </Alert>
+          )}
           {paused && (
             <Alert><AlertTriangle aria-hidden="true" /><AlertDescription>translate.wordpress.org asked us to slow down. Refresh resumes at {new Date(paused).toLocaleTimeString()}.</AlertDescription></Alert>
           )}

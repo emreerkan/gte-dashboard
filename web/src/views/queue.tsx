@@ -17,7 +17,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
       <CardHeader>
         <CardTitle>{name} with waiting or fuzzy strings</CardTitle>
         <CardDescription>The first page of the locale's {type} list on translate.wordpress.org.</CardDescription>
-        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
+        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
         <ToggleGroup type="single" variant="outline" size="sm" value={order} onValueChange={(v) => v && d.update({ order: v as Order })} aria-label="Order">

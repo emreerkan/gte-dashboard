@@ -8,7 +8,7 @@ import type { Panel } from '@/lib/types'
 const MIN_AGE_MS = 120_000
 
 /** Data age, an "old" marker and the panel's own refresh button. Panels never refresh by themselves. */
-export function PanelStatus({ panel, now, paused, onRefresh }: { panel: Panel<unknown> | null; now: number; paused: boolean; onRefresh: () => void }) {
+export function PanelStatus({ panel, now, paused, readOnly = false, onRefresh }: { panel: Panel<unknown> | null; now: number; paused: boolean; readOnly?: boolean; onRefresh: () => void }) {
   if (!panel) return null
   const age = panel.fetchedAt === null ? null : now - panel.fetchedAt
   const old = age === null || age > panel.maxAge
@@ -20,7 +20,7 @@ export function PanelStatus({ panel, now, paused, onRefresh }: { panel: Panel<un
       {age === null ? <span>No data yet</span> : <span>Updated {formatAge(age) === 'now' ? 'just now' : `${formatAge(age)} ago`}</span>}
       {age !== null && old && <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">Old</Badge>}
       {panel.error && <Badge variant="destructive" title={panel.error}>{panel.error === 'source changed' ? 'Source changed' : 'Last refresh failed'}</Badge>}
-      <Tooltip>
+      {!readOnly && <Tooltip>
         <TooltipTrigger asChild>
           <span>
             <Button size="sm" variant={old && !disabled ? 'default' : 'outline'} disabled={disabled} onClick={onRefresh}>
@@ -30,7 +30,7 @@ export function PanelStatus({ panel, now, paused, onRefresh }: { panel: Panel<un
           </span>
         </TooltipTrigger>
         <TooltipContent>{why}</TooltipContent>
-      </Tooltip>
+      </Tooltip>}
     </div>
   )
 }

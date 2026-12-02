@@ -117,6 +117,33 @@ test('auto refresh on: POST /api/view starts the page-view refresh; GET does not
   }
 })
 
+test('read-only: every refresh endpoint refuses with 503 and starts nothing; the reads say read-only', async () => {
+  const ro = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, autoRefresh: true, readOnly: true, onActivity: (k) => { active.push(k) } })
+  await new Promise<void>((r) => ro.listen(0, '127.0.0.1', r))
+  const p = (ro.address() as AddressInfo).port
+  try {
+    calls.length = 0
+    active.length = 0
+    for (const path of ['/api/refresh', '/api/refresh?path=wp/dev', '/api/view', '/api/extras/refresh?locale=it&source=requests', '/api/extras/refresh?locale=it&source=all']) {
+      const r = await req('POST', `/gte-dashboard${path}`, p)
+      assert.equal(r.status, 503, path)
+      assert.deepEqual(JSON.parse(r.body), { error: 'read-only' }, path)
+    }
+    assert.deepEqual(calls, [])
+    assert.deepEqual(active, [], 'a refused press is not activity')
+    assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it', p)).body).readOnly, true)
+    assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/extras?locale=it', p)).body).readOnly, true)
+    assert.deepEqual(calls, [])
+  } finally {
+    ro.close()
+  }
+})
+
+test('not read-only (default): the reads say so', async () => {
+  assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it')).body).readOnly, false)
+  assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/extras?locale=it')).body).readOnly, false)
+})
+
 test('POST /api/extras/refresh refreshes one panel', async () => {
   calls.length = 0
   const r = await req('POST', '/gte-dashboard/api/extras/refresh?locale=it&source=stats:plugins')
@@ -146,7 +173,7 @@ test('GET /api/extras reads only', async () => {
   const r = await req('GET', '/gte-dashboard/api/extras?locale=it')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(r.body), { requests: null })
+  assert.deepEqual(JSON.parse(r.body), { requests: null, readOnly: false })
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=xx')).status, 404)
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=%3Cx%3E')).status, 404)
   assert.deepEqual(calls, [])

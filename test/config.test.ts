@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)' })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)' })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -32,4 +32,14 @@ test('userAgent: the public address without the scheme, else the project page', 
   assert.equal(userAgent('http://example.org/x/'), 'gte-dashboard (+example.org/x)')
   assert.equal(userAgent(null), 'gte-dashboard (+github.com/emreerkan/gte-dashboard)')
   assert.equal(env({ PUBLIC_URL: 'https://example.org/gte' }).userAgent, 'gte-dashboard (+example.org/gte)')
+})
+
+test('READ_ONLY=1: read-only mode, and the night run is off whatever NIGHTLY_UTC says', () => {
+  const ro = env({ READ_ONLY: '1', NIGHTLY_UTC: '02:30' })
+  assert.equal(ro.readOnly, true)
+  assert.equal(ro.nightly, null)
+  for (const v of ['0', '', 'yes']) {
+    assert.equal(env({ READ_ONLY: v }).readOnly, false, v)
+    assert.deepEqual(env({ READ_ONLY: v }).nightly, { h: 23, m: 18 }, v)
+  }
 })

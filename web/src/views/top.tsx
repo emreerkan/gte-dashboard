@@ -30,7 +30,7 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
       <CardHeader>
         <CardTitle>Top 500 {type}</CardTitle>
         <CardDescription>By active installations.</CardDescription>
-        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
+        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
       </CardHeader>
       <CardContent className="space-y-5">
         {!t ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch the top 500.</p> : (

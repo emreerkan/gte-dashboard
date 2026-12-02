@@ -52,6 +52,9 @@ With `AUTO_REFRESH=1`, old core data also refreshes when a person interacts with
 branches: 24 hours), read through the upstream edge cache (15 minutes), so data can be up
 to ~30 minutes old. Crawlers that only load the page never cause upstream requests.
 
+Read-only mode (`READ_ONLY=1`) is the stop switch: the page stays online with the saved
+data and a notice, and the service sends no request to wordpress.org.
+
 Upstream politeness: User-Agent `gte-dashboard (+<PUBLIC_URL without https://>)`, or
 `gte-dashboard (+github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
 is not retried: all requests pause. The pause grows with each pause in the last 24 hours:
@@ -109,6 +112,7 @@ Environment:
 | `HOST` | `127.0.0.1` | |
 | `AUTO_REFRESH` | off | `1`: old core data also refreshes when a person uses the page |
 | `NIGHTLY_UTC` | `23:18` | night run time (UTC, `HH:MM`); `off` turns it off |
+| `READ_ONLY` | off | `1`: serve the saved data only. No request goes to wordpress.org: the refresh endpoints answer 503, the buttons are hidden, the night run is off and a saved refresh run waits. The page explains why. Remove it and restart to go back |
 | `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it; also the contact in the User-Agent |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |

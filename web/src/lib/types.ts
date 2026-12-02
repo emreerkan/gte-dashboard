@@ -7,7 +7,7 @@ export type Links = { set: string; waiting: string; untranslated: string; fuzzy:
 export type Row = RowLike & { stale: boolean; error: string | null; lastModified: string | null; links: Links | null; refresh: 'current' | 'queued' | null }
 
 export type Progress = { done: number; total: number; etaMs: number }
-export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; progress: Progress | null; autoRefresh: boolean; rows: Row[] }
+export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; progress: Progress | null; autoRefresh: boolean; readOnly?: boolean; rows: Row[] }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
@@ -32,6 +32,8 @@ export type Extras = {
   waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
+  /** The server serves saved data only (READ_ONLY=1): no refresh is possible. */
+  readOnly?: boolean
   /** This locale's place in the shared request queue; null when it has nothing queued. */
   queue: { ahead: number; etaMs: number } | null
 }
