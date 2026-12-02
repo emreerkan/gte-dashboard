@@ -13,8 +13,8 @@ export type RefresherOptions = {
   log?: (m: string) => void
   /** Shared with other queues that talk to translate.wordpress.org. */
   gate?: Gate
-  /** Expected time per project before a run has measured its own (the request gap plus answer time). */
-  estimateMs?: number
+  /** The client's gap between requests: the floor of the time per project in the ETA. */
+  gapMs?: number
 }
 
 export type Progress = { done: number; total: number; current: string | null; queue: string[]; etaMs: number }
@@ -34,7 +34,7 @@ export function createRefresher(o: RefresherOptions) {
   let running: Promise<void> | null = null
   /** The current run: when it started, how many projects it finished, when the last one ended. */
   let run: { started: number; done: number; lastDoneAt: number } | null = null
-  const estimateMs = o.estimateMs ?? 10_500
+  const gapMs = o.gapMs ?? 10_000
   const gate = o.gate ?? createGate({ name: 'refresh', now, log })
   const paused = gate.paused
   /** Last attempt, successful or not: a failing project waits like a fresh one. */
@@ -136,8 +136,9 @@ export function createRefresher(o: RefresherOptions) {
   function progress(): Progress | null {
     if (!run) return null
     const remaining = queue.length + (current ? 1 : 0)
-    // Average of this run once a project is done; before that, the configured estimate.
-    const per = run.done > 0 ? (run.lastDoneAt - run.started) / run.done : estimateMs
+    // Before the first project ends: the gap plus a typical answer time. After: this run's average,
+    // but never below the gap (the first request after an idle time has no gap before it).
+    const per = run.done > 0 ? Math.max(gapMs, (run.lastDoneAt - run.started) / run.done) : gapMs + 500
     const etaMs = Math.max(0, Math.round(remaining * per - (now() - run.lastDoneAt)))
     return { done: run.done, total: run.done + remaining, current, queue: queue.slice(), etaMs }
   }

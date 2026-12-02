@@ -12,7 +12,7 @@ const MIN = 60_000
 const T0 = 1_800_000_000_000
 
 /** Fake upstream: `respond(path)` decides the answer; each call takes 3.5 s of fake time. */
-function setup(paths: string[], respond: (path: string) => HttpResult = () => ({ ok: true, status: 200, body: answer }), estimateMs?: number) {
+function setup(paths: string[], respond: (path: string) => HttpResult = () => ({ ok: true, status: 200, body: answer }), gapMs?: number) {
   let t = T0
   const urls: string[] = []
   let inFlight = 0
@@ -27,7 +27,7 @@ function setup(paths: string[], respond: (path: string) => HttpResult = () => ({
     return respond(url.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   }
   const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
-  const r = createRefresher({ get, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {}, estimateMs })
+  const r = createRefresher({ get, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {}, gapMs })
   const fetched = () => urls.map((u) => u.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   return { r, store, urls, fetched, clock: { get: () => t, set: (v: number) => { t = v } }, maxInFlight: () => maxInFlight }
 }
@@ -258,14 +258,14 @@ test('page views refresh old branches only after 24 h; buttons refresh them afte
   assert.deepEqual(h.fetched().slice(5), ['wp/6.7.x/admin'])
 })
 
-test('progress: done, total, current and queue; ETA from the estimate, then from the run average', async () => {
+test('progress: done, total, current and queue; ETA from gap + 0.5 s, then the run average but never below the gap', async () => {
   const seen: ReturnType<ReturnType<typeof createRefresher>['state']>['progress'][] = []
   let h: ReturnType<typeof setup>
-  h = setup(['a', 'b', 'c'], () => { seen.push(h.r.state().progress); return { ok: true, status: 200, body: answer } }, 10_000)
+  h = setup(['a', 'b', 'c'], () => { seen.push(h.r.state().progress); return { ok: true, status: 200, body: answer } }, 9_500)
   h.r.onPageView()
   await h.r.idle()
-  // The fake request takes 3.5 s; `seen` is read at the end of each request.
+  // The fake request takes 3.5 s (less than the gap, like the first request after a restart); `seen` is read at its end.
   assert.deepEqual(seen[0], { done: 0, total: 3, current: 'a', queue: ['b', 'c'], etaMs: 30_000 - 3500 })
-  assert.deepEqual(seen[1], { done: 1, total: 3, current: 'b', queue: ['c'], etaMs: 2 * 3500 - 3500 })
+  assert.deepEqual(seen[1], { done: 1, total: 3, current: 'b', queue: ['c'], etaMs: 2 * 9500 - 3500 })
   assert.equal(h.r.state().progress, null)
 })

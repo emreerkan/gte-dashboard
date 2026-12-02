@@ -20,7 +20,7 @@ const client = createClient({}, { gapMs: cfg.gapMs })
 const translate = { get: client.get, gate: createGate({ name: 'translate.wordpress.org' }) }
 const makeClient = createClient({}, { name: 'make.wordpress.org' })
 const make = { get: makeClient.get, gate: createGate({ name: 'make.wordpress.org' }) }
-const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, estimateMs: cfg.gapMs + 500 })
+const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs })
 const extrasMap = createJsonMap<ExtrasEntry>(join(cfg.dataDir, 'extras.json'), 'entries')
 const extras = createExtras({
   translate,
