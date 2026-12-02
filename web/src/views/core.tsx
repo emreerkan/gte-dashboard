@@ -44,7 +44,7 @@ export function CoreView({ d }: { d: Dashboard }) {
     <Card>
       <CardHeader>
         <CardTitle>Projects</CardTitle>
-        <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API; refresh with Refresh core data in the sidebar or the button on a row.</CardDescription>
+        <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API{d.readOnly ? '; read-only for now, so this is the last saved data.' : '; refresh with Refresh core data in the sidebar or the button on a row.'}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
