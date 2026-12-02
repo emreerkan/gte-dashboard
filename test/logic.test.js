@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -189,4 +189,26 @@ test('derive leaves hidden projects out of the rows and the counts', () => {
   assert.equal(mine.tabs.work, 1)
   assert.deepEqual(mine.rows.map((r) => r.path), ['meta/forums', 'wp/dev'])
   assert.equal(mine.hidden, 1)
+})
+
+test('localeRefresh: the state of the Refresh locale data button', () => {
+  const now = 1_800_000_000_000
+  const panel = (ageMs, pending = false) => ({ data: [], fetchedAt: ageMs === null ? null : now - ageMs, error: null, maxAge: 3_600_000, pending })
+  const extras = (ages, over = {}) => ({
+    requests: panel(ages[0]),
+    waiting: { plugins: { most: panel(ages[1]), oldest: panel(ages[1]) }, themes: { most: panel(ages[1]), oldest: panel(ages[1]) } },
+    top: { plugins: panel(ages[2]), themes: panel(ages[2]) },
+    pausedUntil: null,
+    ...over,
+  })
+  assert.deepEqual(localeRefresh(null, now), { pending: false, disabled: true, old: false, why: 'Loading…' })
+  assert.deepEqual(localeRefresh(extras([null, null, null]), now), { pending: false, disabled: false, old: true, why: 'Load requests, plugins, themes and top 500 for this locale' })
+  assert.deepEqual(localeRefresh(extras([60_000, 60_000, 60_000]), now), { pending: false, disabled: true, old: false, why: 'Updated less than 2 minutes ago' })
+  assert.equal(localeRefresh(extras([60_000, 7_200_000, 60_000]), now).disabled, false, 'one old panel is enough')
+  assert.equal(localeRefresh(extras([60_000, 7_200_000, 60_000]), now).old, true)
+  const busy = extras([null, null, null])
+  busy.top.themes.pending = true
+  assert.deepEqual(localeRefresh(busy, now), { pending: true, disabled: true, old: true, why: 'Loading…' })
+  assert.equal(localeRefresh(extras([null, null, null], { pausedUntil: now + 1 }), now).disabled, true)
+  assert.equal(localeRefresh(extras([null, null, null], { requests: null }), now).disabled, false, 'a locale without a requests panel')
 })

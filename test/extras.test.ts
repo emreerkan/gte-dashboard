@@ -208,3 +208,15 @@ test('nightRoom: no pause, and room for one locale plus a reserve for people', (
   h.mGate.pause(undefined)
   assert.equal(h.x.nightRoom(), false)
 })
+
+test('refreshLocale returns queued, then fresh within MIN_AGE, paused while paused, unknown for an unknown locale', async () => {
+  const h = setup()
+  assert.equal(h.x.refreshLocale('tr'), 'queued')
+  await h.x.idle()
+  assert.equal(h.x.refreshLocale('tr'), 'fresh')
+  assert.equal(h.x.refreshLocale('xx'), 'unknown')
+  h.clock.set(T0 + HOUR)
+  h.tGate.pause(undefined)
+  h.mGate.pause(undefined)
+  assert.equal(h.x.refreshLocale('tr'), 'paused')
+})

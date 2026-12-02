@@ -4,13 +4,14 @@ import { LocalePicker } from '@/components/locale-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta, localeRefresh } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -81,13 +82,31 @@ export function AppSidebar({ d }: { d: Dashboard }) {
           )}
           <p>
             {status.autoRefresh ? 'Old core data also refreshes when you use the page.' : 'Core data refreshes when someone presses Refresh core data; one refresh serves every locale.'}{' '}
-            Locale panels refresh with their own button.
+            Refresh locale data loads every panel of this locale; each panel also has its own button.
           </p>
           <Button size="sm" variant={old && !status.refreshing && !status.pausedUntil ? 'default' : 'outline'} disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
           </Button>
+          {ui.locale && <LocaleRefreshButton d={d} />}
         </SidebarFooter>
       )}
     </Sidebar>
+  )
+}
+
+/** Every locale panel (requests, plugins, themes, top 500) in one press. */
+function LocaleRefreshButton({ d }: { d: Dashboard }) {
+  const s = localeRefresh(d.extras, d.now())
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="grid">
+          <Button size="sm" variant={s.old && !s.disabled ? 'default' : 'outline'} disabled={s.disabled} onClick={d.refreshLocale}>
+            <RefreshCw className={s.pending ? 'animate-spin' : ''} aria-hidden="true" /> Refresh locale data
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{s.why}</TooltipContent>
+    </Tooltip>
   )
 }

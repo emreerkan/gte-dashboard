@@ -31,6 +31,7 @@ const refresher = {
 } as Refresher
 const extras = {
   refresh: (k: string, src: string) => { calls.push(`extras:${k}:${src}`); return k === 'it' ? 'queued' : 'unknown' },
+  refreshLocale: (k: string) => { calls.push(`extras-all:${k}`); return k === 'it' ? 'queued' : 'unknown' },
   view: (k: string) => (k === 'it' ? { requests: null } : null),
   idle: async () => {},
 } as unknown as Extras
@@ -127,6 +128,17 @@ test('POST /api/extras/refresh refreshes one panel', async () => {
   assert.equal((await req('GET', '/gte-dashboard/api/extras/refresh?locale=it&source=requests')).status, 404)
   assert.deepEqual(calls, ['extras:it:stats:plugins', 'extras:xx:requests'], 'bad keys and sources never reach extras')
   assert.deepEqual(active, ['it'], 'a panel button press on a known locale is activity')
+})
+
+test('POST /api/extras/refresh?source=all refreshes every panel of the locale', async () => {
+  calls.length = 0
+  active.length = 0
+  const r = await req('POST', '/gte-dashboard/api/extras/refresh?locale=it&source=all')
+  assert.equal(r.status, 202)
+  assert.deepEqual(JSON.parse(r.body), { result: 'queued' })
+  assert.equal((await req('POST', '/gte-dashboard/api/extras/refresh?locale=xx&source=all')).status, 404)
+  assert.deepEqual(calls, ['extras-all:it', 'extras-all:xx'])
+  assert.deepEqual(active, ['it'])
 })
 
 test('GET /api/extras reads only', async () => {

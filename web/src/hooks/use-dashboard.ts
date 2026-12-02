@@ -214,6 +214,13 @@ export function useDashboard() {
     void loadExtras()
   }, [loadExtras])
 
+  const refreshLocale = useCallback(async () => {
+    const key = localeRef.current
+    if (!key) return
+    await api.refreshLocale(key)
+    void loadExtras()
+  }, [loadExtras])
+
   const refreshAll = useCallback(async () => {
     await api.refreshAll()
     statusTimer.current = window.setTimeout(loadStatus, 1000)
@@ -226,7 +233,7 @@ export function useDashboard() {
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
 
-  return { ui, update, locales, status, extras, error, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshAll, refreshProject }
+  return { ui, update, locales, status, extras, error, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

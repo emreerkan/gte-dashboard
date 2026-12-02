@@ -198,3 +198,27 @@ export function toggleHidden(stored: unknown, key: string, path: string): Hidden
   else delete base[key]
   return base
 }
+
+type PanelLike = { fetchedAt: number | null; maxAge: number; pending: boolean }
+type ExtrasLike = {
+  requests: PanelLike | null
+  waiting: Record<'plugins' | 'themes', Record<'most' | 'oldest', PanelLike>>
+  top: Record<'plugins' | 'themes', PanelLike>
+  pausedUntil: number | null
+}
+/** The server skips panels younger than this (EXTRAS_MIN_AGE). */
+const PANEL_MIN_AGE_MS = 120_000
+
+/** State of the "Refresh locale data" button: every locale panel in one press. */
+export function localeRefresh(x: ExtrasLike | null, now: number): { pending: boolean; disabled: boolean; old: boolean; why: string } {
+  if (!x) return { pending: false, disabled: true, old: false, why: 'Loading…' }
+  const panels = [x.requests, x.waiting.plugins.most, x.waiting.plugins.oldest, x.waiting.themes.most, x.waiting.themes.oldest, x.top.plugins, x.top.themes]
+    .filter((p): p is PanelLike => p !== null)
+  const pending = panels.some((p) => p.pending)
+  const old = panels.some((p) => p.fetchedAt === null || now - p.fetchedAt > p.maxAge)
+  const due = panels.some((p) => p.fetchedAt === null || now - p.fetchedAt > PANEL_MIN_AGE_MS)
+  if (pending) return { pending, disabled: true, old, why: 'Loading…' }
+  if (x.pausedUntil) return { pending, disabled: true, old, why: 'translate.wordpress.org asked us to slow down' }
+  if (!due) return { pending, disabled: true, old, why: 'Updated less than 2 minutes ago' }
+  return { pending, disabled: false, old, why: 'Load requests, plugins, themes and top 500 for this locale' }
+}

@@ -37,7 +37,7 @@ const TYPES: Record<string, string> = {
 // scripts stay 'self' only.
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 /** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, de/formal. */
-const SOURCE_RE = /^(requests|waiting:(plugins|themes):(most|oldest)|stats:(plugins|themes))$/
+const SOURCE_RE = /^(all|requests|waiting:(plugins|themes):(most|oldest)|stats:(plugins|themes))$/
 const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
 
 function send(res: http.ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
@@ -103,11 +103,13 @@ export function createServer(d: ServerDeps): http.Server {
       d.refresher.onPageView()
       return json(res, 202, { queued: true })
     }
-    // Locale panels refresh only on a person's button press, one panel at a time.
+    // Locale panels refresh only on a person's button press: one panel, or all of them (`source=all`).
     if (req.method === 'POST' && path === '/api/extras/refresh') {
       const key = url.searchParams.get('locale') ?? ''
       const source = url.searchParams.get('source') ?? ''
-      const result = LOCALE_KEY_RE.test(key) && SOURCE_RE.test(source) ? d.extras.refresh(key, source as Source) : 'unknown'
+      const ok = LOCALE_KEY_RE.test(key) && SOURCE_RE.test(source)
+      // `all`: the "Refresh locale data" button, every panel of the locale.
+      const result = !ok ? 'unknown' : source === 'all' ? d.extras.refreshLocale(key) : d.extras.refresh(key, source as Source)
       if (result === 'unknown') return json(res, 404, { error: 'unknown locale or source' })
       d.onActivity?.(key)
       return json(res, 202, { result })

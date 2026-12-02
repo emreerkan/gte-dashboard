@@ -309,9 +309,14 @@ export function createExtras(o: ExtrasOptions) {
       return 'unknown'
     },
 
-    /** Night run: queue every panel of one locale (each one unless younger than EXTRAS_MIN_AGE). */
-    refreshLocale(key: string): void {
-      for (const s of ALL_SOURCES) this.refresh(key, s)
+    /**
+     * "Refresh locale data" button and the night run: queue every panel of one locale (each one
+     * unless younger than EXTRAS_MIN_AGE). 'queued' if any panel was queued.
+     */
+    refreshLocale(key: string): RefreshResult {
+      if (!o.locale(key)) return 'unknown'
+      const results = ALL_SOURCES.map((s) => this.refresh(key, s))
+      return results.includes('queued') ? 'queued' : results.includes('paused') ? 'paused' : 'fresh'
     },
 
     /** Night run: both hosts are not paused, and the budget has room for one locale and the people reserve. */

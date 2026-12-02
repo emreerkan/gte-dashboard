@@ -16,6 +16,8 @@ export const api = {
   view: () => fetch('api/view', { method: 'POST' }),
   refreshAll: () => fetch('api/refresh', { method: 'POST' }),
   refreshProject: (path: string) => fetch(`api/refresh?path=${encodeURIComponent(path)}`, { method: 'POST' }),
+  /** Every locale panel in one press. */
+  refreshLocale: (key: string) => fetch(`api/extras/refresh?locale=${encodeURIComponent(key)}&source=all`, { method: 'POST' }),
   refreshPanel: (key: string, source: Source) =>
     fetch(`api/extras/refresh?locale=${encodeURIComponent(key)}&source=${encodeURIComponent(source)}`, { method: 'POST' }),
 }
