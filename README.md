@@ -75,8 +75,12 @@ themselves: each panel shows its data age, is marked "Old" after 15 minutes
 refreshes only that panel (not again within 2 minutes). Their sources are the
 Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they
 share the pause with the project refresh, and at most 120 of these requests per
-host per hour are sent. A page whose markup changed shows "source changed" and
-keeps the old data.
+host per hour are sent. All presses, from every person and locale, go into one shared
+queue per host (in press order, each panel at most once); over the hourly budget the
+queue waits for room instead of dropping work, and the page shows the requests ahead
+and an estimate. A pause (429, block) still empties the queue. Each 429 logs how many
+pages and API calls were sent in the 5 and 15 minutes before it. A page whose markup
+changed shows "source changed" and keeps the old data.
 
 ## Run
 

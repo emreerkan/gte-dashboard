@@ -13,6 +13,7 @@ const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const T0 = Date.UTC(2026, 11, 2, 9)
 const TR = { key: 'tr', name: 'Turkish', wpLocale: 'tr_TR' }
+const DE = { key: 'de', name: 'German', wpLocale: 'de_DE' }
 
 type Respond = (url: string) => HttpResult
 const ok = (body: string): HttpResult => ({ ok: true, status: 200, body })
@@ -25,16 +26,17 @@ function defaultRespond(url: string): HttpResult {
   return ok(fx('cards-plugins-tr.html'))
 }
 
-function setup(respond: Respond = defaultRespond) {
+function setup(respond: Respond = defaultRespond, extra: { maxQueue?: number; hold?: Promise<void> } = {}) {
   let t = T0
   const urls: string[] = []
-  const get = async (url: string) => { urls.push(url); await new Promise((r) => setImmediate(r)); return respond(url) }
-  const opts = { now: () => t, log: () => {} }
+  const times: number[] = []
+  const get = async (url: string) => { urls.push(url); times.push(t); await (extra.hold ?? new Promise((r) => setImmediate(r))); return respond(url) }
+  const opts = { now: () => t, log: () => {}, sleep: async (ms: number) => { t += ms }, gapMs: 10_000, maxQueue: extra.maxQueue }
   const tGate = createGate({ name: 'translate', ...opts })
   const mGate = createGate({ name: 'make', ...opts })
   const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
-  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : null), ...opts })
-  return { x, urls, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
+  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : k === 'de' ? DE : null), ...opts })
+  return { x, urls, times, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
 }
 
 const ALL = ['requests', 'waiting:plugins:most', 'waiting:plugins:oldest', 'waiting:themes:most', 'waiting:themes:oldest', 'stats:plugins', 'stats:themes'] as const
@@ -154,28 +156,24 @@ test('markup the parser does not know is recorded as "source changed"; old data 
   assert.ok(!h.tGate.paused(), 'a changed page is not a block')
 })
 
-test('budget: at most 120 fetches per host per rolling hour', async () => {
+test('budget: at most 120 fetches per host per rolling hour; work over the budget waits, nothing is dropped', async () => {
   const g = setup()
   for (let i = 0; i < 200; i++) {
     g.map.data.clear() // every source is old again
-    g.x.refresh('tr', 'requests')
     g.x.refresh('tr', 'stats:plugins')
     await g.x.idle()
   }
-  assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 120)
-  assert.equal(g.urls.filter((u) => u.includes('translate.wordpress.org')).length, 120)
-  g.clock.set(T0 + HOUR + 1)
-  g.map.data.clear()
-  g.x.refresh('tr', 'requests')
-  await g.x.idle()
-  assert.equal(g.urls.filter((u) => u.includes('make.wordpress.org')).length, 121, 'the window moves on')
+  const tr = g.times.filter((_, i) => g.urls[i].includes('translate.wordpress.org'))
+  assert.equal(tr.length, 200, 'every refresh ran')
+  for (const start of tr) assert.ok(tr.filter((x) => x >= start && x < start + HOUR).length <= 120, 'never more than 120 in an hour')
+  assert.ok(tr[120] >= T0 + HOUR, 'the 121st waited for room')
 })
 
 test('budget survives a restart: spends saved in the gate count', async () => {
   let t = T0
-  const urls: string[] = []
-  const get = async (url: string) => { urls.push(url); return defaultRespond(url) }
-  const opts = { now: () => t, log: () => {} }
+  const sent: number[] = []
+  const get = async (url: string) => { sent.push(t); return defaultRespond(url) }
+  const opts = { now: () => t, log: () => {}, sleep: async (ms: number) => { t += ms } }
   const full = { pausedUntil: null, lastRequestAt: null, spent: Array.from({ length: 120 }, (_, i) => T0 - i * 1000) }
   const tGate = createGate({ name: 'translate', ...opts, saved: full })
   const mGate = createGate({ name: 'make', ...opts, saved: full })
@@ -184,7 +182,8 @@ test('budget survives a restart: spends saved in the gate count', async () => {
   x.refresh('tr', 'requests')
   x.refresh('tr', 'stats:plugins')
   await x.idle()
-  assert.equal(urls.length, 0)
+  assert.ok(sent.length >= 2, 'both ran in the end')
+  assert.ok(sent.every((at) => at >= T0 - 119_000 + HOUR), 'nothing was sent before the saved spends left the window')
 })
 
 test('refreshLocale (night run) queues every panel of the locale', async () => {
@@ -219,4 +218,27 @@ test('refreshLocale returns queued, then fresh within MIN_AGE, paused while paus
   h.tGate.pause(undefined)
   h.mGate.pause(undefined)
   assert.equal(h.x.refreshLocale('tr'), 'paused')
+})
+
+test('the queue has a size limit: a press over it is answered busy', async () => {
+  const h = setup(defaultRespond, { maxQueue: 3 })
+  assert.equal(h.x.refresh('tr', 'stats:plugins'), 'queued')
+  assert.equal(h.x.refresh('tr', 'stats:themes'), 'queued')
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'queued')
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:oldest'), 'busy')
+  await h.x.idle()
+})
+
+test('view: the queue position of a locale (requests ahead, time estimate)', async () => {
+  let release!: () => void
+  const hold = new Promise<void>((r) => { release = r })
+  const h = setup(defaultRespond, { hold })
+  h.x.refreshLocale('tr')
+  h.x.refreshLocale('de')
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(h.x.view('tr')!.queue, { ahead: 0, etaMs: 60_000 }, 'tr: 6 pages, the first one is running')
+  assert.deepEqual(h.x.view('de')!.queue, { ahead: 6, etaMs: 120_000 }, 'de: behind the 6 pages of tr')
+  release()
+  await h.x.idle()
+  assert.equal(h.x.view('de')!.queue, null)
 })

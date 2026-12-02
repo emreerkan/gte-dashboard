@@ -32,4 +32,6 @@ export type Extras = {
   waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
+  /** This locale's place in the shared request queue; null when it has nothing queued. */
+  queue: { ahead: number; etaMs: number } | null
 }

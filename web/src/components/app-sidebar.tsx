@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta, localeRefresh } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -97,7 +97,9 @@ export function AppSidebar({ d }: { d: Dashboard }) {
 /** Every locale panel (requests, plugins, themes, top 500) in one press. */
 function LocaleRefreshButton({ d }: { d: Dashboard }) {
   const s = localeRefresh(d.extras, d.now())
+  const queued = queueText(d.extras?.queue)
   return (
+    <>
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="grid">
@@ -108,5 +110,7 @@ function LocaleRefreshButton({ d }: { d: Dashboard }) {
       </TooltipTrigger>
       <TooltipContent>{s.why}</TooltipContent>
     </Tooltip>
+    {queued && <p role="status" aria-live="polite">{queued}. One shared queue serves every locale, one request at a time.</p>}
+    </>
   )
 }

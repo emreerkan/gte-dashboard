@@ -222,3 +222,10 @@ export function localeRefresh(x: ExtrasLike | null, now: number): { pending: boo
   if (!due) return { pending, disabled: true, old, why: 'Updated less than 2 minutes ago' }
   return { pending, disabled: false, old, why: 'Load requests, plugins, themes and top 500 for this locale' }
 }
+
+/** The line under "Refresh locale data" while this locale has pages in the shared queue. */
+export function queueText(q: { ahead: number; etaMs: number } | null | undefined): string | null {
+  if (!q) return null
+  const eta = formatEta(q.etaMs)
+  return q.ahead === 0 ? `Loading · ${eta}` : `Queued · ${q.ahead} request${q.ahead === 1 ? '' : 's'} ahead · ${eta}`
+}

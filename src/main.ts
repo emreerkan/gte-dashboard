@@ -46,6 +46,7 @@ const extras = createExtras({
   translate,
   make,
   map: extrasMap,
+  gapMs: cfg.gapMs,
   locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
 })
 // Panel button presses per locale: the night run refreshes the locales with one in the last 7 days.

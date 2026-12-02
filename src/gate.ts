@@ -63,6 +63,11 @@ export function createGate(o: GateOptions) {
       prune()
       return spent.length
     },
+    /** When the hourly count drops below `limit`; null while it is below already. */
+    roomAt(limit: number): number | null {
+      prune()
+      return spent.length < limit ? null : spent[spent.length - limit] + HOUR
+    },
     state,
   }
 }

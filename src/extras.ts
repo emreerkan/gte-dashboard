@@ -23,6 +23,8 @@ export const EXTRAS_MAX_AGE = { requests: 15 * MIN, waiting: HOUR, stats: 6 * HO
 /** A refresh button does nothing for data younger than this. */
 export const EXTRAS_MIN_AGE = 2 * MIN
 export const BUDGET_PER_HOUR = 120
+/** Enough for every panel of about 30 locales at once (duplicates are never queued). */
+const MAX_QUEUE = 300
 /** The night run's upper estimate for one locale: 3 feed pages, 8 request plugins x 4, 4 lists, 2 stats. */
 const LOCALE_COST = 40
 /** Requests per hour the night run leaves for people's button presses. */
@@ -45,7 +47,7 @@ type Snapshot = { day: string; at90: number; at100: number; total: number }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
 export type Source = 'requests' | `waiting:${ProjectType}:${Order}` | `stats:${ProjectType}`
-export type RefreshResult = 'queued' | 'fresh' | 'paused' | 'unknown'
+export type RefreshResult = 'queued' | 'fresh' | 'paused' | 'busy' | 'unknown'
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
 /** `counts`: the 4 sub-projects of a plugin (waiting strings are often in a readme), one entry for a theme; empty when unknown. */
 export type RequestView = Request & { counts: RequestCounts[] }
@@ -55,6 +57,8 @@ export type ExtrasView = {
   waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
+  /** This locale's place in the translate.wordpress.org queue; null when it has nothing queued. */
+  queue: { ahead: number; etaMs: number } | null
 }
 
 export type ExtrasOptions = {
@@ -64,26 +68,40 @@ export type ExtrasOptions = {
   locale: (key: string) => LocaleInfo | null
   now?: () => number
   log?: (m: string) => void
+  sleep?: (ms: number) => Promise<void>
+  /** The client's gap between requests: for the queue time estimate. */
+  gapMs?: number
+  /** At most this many tasks wait per host; a press over it is answered `busy`. */
+  maxQueue?: number
 }
 
 type Task = { id: string; run: () => Promise<boolean> }
 
-/** One serial queue per host; a task id is queued at most once. */
-function createRunner(host: Host, now: () => number, log: (m: string) => void, name: string) {
+/**
+ * One serial queue per host, shared by every person; a task id is queued at most once.
+ * Over the hourly budget the queue waits for room (nothing is dropped); a pause (429, block)
+ * still empties it.
+ */
+function createRunner(host: Host, o: { now: () => number; log: (m: string) => void; sleep: (ms: number) => Promise<void>; maxQueue: number }, name: string) {
   const queue: Task[] = []
   let current: string | null = null
   let running: Promise<void> | null = null
+  /** While the queue waits for budget room: when it goes on. */
+  let waitUntil: number | null = null
 
   async function loop(): Promise<void> {
     await Promise.resolve()
     try {
       while (queue.length > 0 && !host.gate.paused()) {
         // The budget lives in the host's gate, so it survives a restart.
-        if (host.gate.spentLastHour() >= BUDGET_PER_HOUR) {
-          log(`extras: ${name} budget of ${BUDGET_PER_HOUR}/h used; ${queue.length} source(s) stay old`)
-          queue.length = 0
-          break
+        const room = host.gate.roomAt(BUDGET_PER_HOUR)
+        if (room !== null) {
+          if (waitUntil === null) o.log(`extras: ${name} budget of ${BUDGET_PER_HOUR}/h used; ${queue.length} source(s) wait until ${new Date(room).toISOString()}`)
+          waitUntil = room
+          await o.sleep(Math.max(1000, room - o.now()))
+          continue
         }
+        waitUntil = null
         const t = queue.shift()!
         current = t.id
         if (!(await t.run())) queue.length = 0
@@ -91,18 +109,25 @@ function createRunner(host: Host, now: () => number, log: (m: string) => void, n
       }
     } catch (err) {
       queue.length = 0
-      log(`extras: ${name} run failed: ${(err as Error).message}`)
+      o.log(`extras: ${name} run failed: ${(err as Error).message}`)
     } finally {
       current = null
       running = null
+      waitUntil = null
     }
   }
 
   return {
-    add(t: Task): void {
-      if (host.gate.paused() || t.id === current || queue.some((q) => q.id === t.id)) return
+    /** False when the queue is full (the task is not queued). */
+    add(t: Task): boolean {
+      if (host.gate.paused() || t.id === current || queue.some((q) => q.id === t.id)) return true
+      if (queue.length >= o.maxQueue) {
+        o.log(`extras: ${name} queue is full (${o.maxQueue}); ${t.id} not queued`)
+        return false
+      }
       queue.push(t)
       running ??= loop()
+      return true
     },
     /** Counts one upstream request against the budget. */
     spend(): void {
@@ -110,6 +135,9 @@ function createRunner(host: Host, now: () => number, log: (m: string) => void, n
     },
     has: (id: string) => id === current || queue.some((q) => q.id === id),
     busy: (prefix: string) => (current?.startsWith(prefix) ?? false) || queue.some((q) => q.id.startsWith(prefix)),
+    /** Task ids in order: the running one first. */
+    ids: (): string[] => [...(current ? [current] : []), ...queue.map((q) => q.id)],
+    waitUntil: () => waitUntil,
     async idle(): Promise<void> {
       while (running) await running
     },
@@ -121,8 +149,11 @@ const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 export function createExtras(o: ExtrasOptions) {
   const now = o.now ?? Date.now
   const log = o.log ?? console.log
-  const tr = createRunner(o.translate, now, log, 'translate.wordpress.org')
-  const mk = createRunner(o.make, now, log, 'make.wordpress.org')
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const gapMs = o.gapMs ?? 10_000
+  const runnerOpts = { now, log, sleep, maxQueue: o.maxQueue ?? MAX_QUEUE }
+  const tr = createRunner(o.translate, runnerOpts, 'translate.wordpress.org')
+  const mk = createRunner(o.make, runnerOpts, 'make.wordpress.org')
 
   const entry = (id: string) => o.map.data.get(id)
   const lastAttempt = (id: string): number | null => {
@@ -277,6 +308,15 @@ export function createExtras(o: ExtrasOptions) {
     })
   }
 
+  /** Tasks ahead of the locale's first page, and the time until its last one is done. */
+  function queuePlace(key: string): { ahead: number; etaMs: number } | null {
+    const ids = tr.ids()
+    const mine = ids.map((id, i) => (id.startsWith(`waiting:${key}:`) || id.startsWith(`stats:${key}:`) ? i : -1)).filter((i) => i >= 0)
+    if (mine.length === 0) return null
+    const wait = Math.max(0, (tr.waitUntil() ?? now()) - now())
+    return { ahead: mine[0], etaMs: wait + (mine[mine.length - 1] + 1) * gapMs }
+  }
+
   return {
     /** A refresh button: queue exactly one panel's source, unless it is younger than EXTRAS_MIN_AGE. */
     refresh(key: string, source: Source): RefreshResult {
@@ -289,22 +329,19 @@ export function createExtras(o: ExtrasOptions) {
         if (o.make.gate.paused()) return 'paused'
         const id = `requests:${info.wpLocale}`
         if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
-        mk.add(requestsTask({ ...info, wpLocale: info.wpLocale }))
-        return 'queued'
+        return mk.add(requestsTask({ ...info, wpLocale: info.wpLocale })) ? 'queued' : 'busy'
       }
       if (!type || !TYPES.includes(type)) return 'unknown'
       if (o.translate.gate.paused()) return 'paused'
       if (kind === 'waiting' && order && order in ORDERS) {
         const id = `waiting:${key}:${type}:${order}`
         if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
-        tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards))
-        return 'queued'
+        return tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards)) ? 'queued' : 'busy'
       }
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
         if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
-        tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows)))
-        return 'queued'
+        return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows))) ? 'queued' : 'busy'
       }
       return 'unknown'
     },
@@ -316,7 +353,7 @@ export function createExtras(o: ExtrasOptions) {
     refreshLocale(key: string): RefreshResult {
       if (!o.locale(key)) return 'unknown'
       const results = ALL_SOURCES.map((s) => this.refresh(key, s))
-      return results.includes('queued') ? 'queued' : results.includes('paused') ? 'paused' : 'fresh'
+      return results.includes('queued') ? 'queued' : results.includes('busy') ? 'busy' : results.includes('paused') ? 'paused' : 'fresh'
     },
 
     /** Night run: both hosts are not paused, and the budget has room for one locale and the people reserve. */
@@ -351,6 +388,7 @@ export function createExtras(o: ExtrasOptions) {
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
         pausedUntil: o.translate.gate.pausedUntil() ?? o.make.gate.pausedUntil(),
+        queue: queuePlace(key),
       }
     },
 

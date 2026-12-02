@@ -42,3 +42,12 @@ test('a missing or broken saved state starts clean', () => {
     assert.equal(h.g.spentLastHour(), 0)
   }
 })
+
+test('roomAt: when the hourly count drops below a limit; null while there is room', () => {
+  const { g, clock } = setup()
+  assert.equal(g.roomAt(3), null)
+  for (const at of [T0, T0 + MIN, T0 + 2 * MIN]) { clock.set(at); g.spend() }
+  assert.equal(g.roomAt(3), T0 + 60 * MIN, 'the oldest of the 3 leaves the window')
+  assert.equal(g.roomAt(2), T0 + 61 * MIN, 'room for 2 needs 2 of 3 gone')
+  assert.equal(g.roomAt(4), null)
+})

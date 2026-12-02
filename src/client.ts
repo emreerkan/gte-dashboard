@@ -37,7 +37,14 @@ export type ClientOptions = {
   /** Called with the end time of every request (to save it). */
   onRequestEnd?: (at: number) => void
   userAgent?: string
+  /** Gets one line with the recent traffic after a 429. */
+  log?: (m: string) => void
 }
+
+const MIN = 60_000
+/** API calls go to /api/; every other URL on the host is an HTML page. */
+const kindOf = (url: string): 'page' | 'api' => (url.includes('/api/') ? 'api' : 'page')
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): Client {
   const gapMs = Math.max(GAP_MS, opts.gapMs ?? GAP_MS)
@@ -50,6 +57,16 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
   const ended = () => {
     lastEnd = now()
     opts.onRequestEnd?.(lastEnd)
+  }
+  const log = opts.log ?? console.log
+  /** Requests sent in the last 15 min, to describe the traffic when a 429 comes. */
+  let sent: { at: number; kind: 'page' | 'api' }[] = []
+  function traffic(kind: 'page' | 'api'): string {
+    const t = now()
+    sent = sent.filter((s) => t - s.at <= 15 * MIN)
+    const count = (k: 'page' | 'api', win: number) => sent.filter((s) => s.kind === k && t - s.at <= win).length
+    const part = (win: number) => `${plural(count('page', win), 'page', 'pages')}, ${plural(count('api', win), 'API call', 'API calls')}`
+    return `${name}: 429 on ${kind === 'page' ? 'a page' : 'an API call'}; sent in the last 5 min: ${part(5 * MIN)}; last 15 min: ${part(15 * MIN)}`
   }
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()
@@ -65,6 +82,7 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       const wait = lastEnd + gapMs - now()
       if (wait > 0) await sleep(wait)
       let retryAfter: number | undefined
+      sent.push({ at: now(), kind: kindOf(url) })
       try {
         const res = await doFetch(url, { headers: { 'User-Agent': ua }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) })
         networkFailures = 0
@@ -72,6 +90,7 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
         ended()
         if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, body }
         if (res.status === 429) {
+          log(traffic(kindOf(url)))
           const retryAfterMs = parseRetryAfter(res.headers.get('retry-after'), now(), Infinity)
           const detail = retryAfterMs === undefined ? 'no Retry-After' : `Retry-After ${Math.round(retryAfterMs / 1000)} s`
           return { ok: false, status: 429, error: `HTTP 429 (${detail})`, retryAfterMs }

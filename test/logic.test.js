@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -211,4 +211,11 @@ test('localeRefresh: the state of the Refresh locale data button', () => {
   assert.deepEqual(localeRefresh(busy, now), { pending: true, disabled: true, old: true, why: 'Loading…' })
   assert.equal(localeRefresh(extras([null, null, null], { pausedUntil: now + 1 }), now).disabled, true)
   assert.equal(localeRefresh(extras([null, null, null], { requests: null }), now).disabled, false, 'a locale without a requests panel')
+})
+
+test('queueText: the locale queue line under the button', () => {
+  assert.equal(queueText(null), null)
+  assert.equal(queueText({ ahead: 0, etaMs: 60_000 }), 'Loading · about 1 min left')
+  assert.equal(queueText({ ahead: 1, etaMs: 150_000 }), 'Queued · 1 request ahead · about 3 min left')
+  assert.equal(queueText({ ahead: 14, etaMs: 30_000 }), 'Queued · 14 requests ahead · less than 1 min left')
 })
