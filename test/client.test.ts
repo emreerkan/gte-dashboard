@@ -57,18 +57,22 @@ test('retries 5xx with 10/30/90 s then gives up', async () => {
   for (const ms of [10_000, 30_000, 90_000]) assert.ok(h.sleeps.includes(ms), `sleeps ${h.sleeps}`)
 })
 
-test('honors Retry-After capped at 5 min', async () => {
-  const h = harness([status(429, { 'retry-after': '600' }), ok()])
+test('honors Retry-After on 5xx, capped at 5 min', async () => {
+  const h = harness([status(503, { 'retry-after': '600' }), ok()])
   const r = await h.client.get('u')
   assert.equal(r.ok, true)
   assert.ok(h.sleeps.includes(300_000), `sleeps ${h.sleeps}`)
 })
 
-test('returns retryAfterMs on final 429', async () => {
-  const h = harness([1, 2, 3, 4].map(() => status(429, { 'retry-after': '120' })))
+test('429 is not retried and returns the full Retry-After', async () => {
+  // The refresher pauses for max(15 min, Retry-After); retrying here would
+  // send requests before the time upstream asked for.
+  const h = harness([status(429, { 'retry-after': '3600' }), ok()])
   const r = await h.client.get('u')
+  assert.equal(h.calls.length, 1)
   assert.equal(r.ok, false)
-  assert.equal(r.ok === false && r.retryAfterMs, 120_000)
+  assert.equal(r.ok === false && r.status, 429)
+  assert.equal(r.ok === false && r.retryAfterMs, 3_600_000)
 })
 
 test('404 and 301 are not retried', async () => {

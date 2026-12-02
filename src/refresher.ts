@@ -4,6 +4,9 @@ import type { Project } from './projects.ts'
 import { parseAnswer } from './sets.ts'
 import type { Store } from './store.ts'
 
+/** Statuses that mean "stop asking" for the whole client, not for one project. */
+const BLOCKED = new Set([401, 403, 407, 429, 451])
+
 export type RefresherOptions = {
   get: (url: string) => Promise<HttpResult>
   store: Store
@@ -26,9 +29,15 @@ export function createRefresher(o: RefresherOptions) {
   let pausedUntil: number | null = null
 
   const paused = () => pausedUntil !== null && now() < pausedUntil
-  const fetchedAt = (path: string) => o.store.get(path)?.fetchedAt ?? null
+  /** Last attempt, successful or not: a failing project waits like a fresh one. */
+  const lastAttempt = (path: string): number | null => {
+    const e = o.store.get(path)
+    if (!e) return null
+    const times = [e.fetchedAt, e.errorAt].filter((x): x is number => x !== null)
+    return times.length ? Math.max(...times) : null
+  }
   const olderThan = (path: string, ms: number) => {
-    const at = fetchedAt(path)
+    const at = lastAttempt(path)
     return at === null || now() - at > ms
   }
   const isQueued = (path: string) => path === current || queue.includes(path)
@@ -38,7 +47,7 @@ export function createRefresher(o: RefresherOptions) {
     const stale = o.projects()
       .map((p) => p.path)
       .filter((p) => !isQueued(p) && olderThan(p, minAgeMs))
-      .sort((a, b) => (fetchedAt(a) ?? -Infinity) - (fetchedAt(b) ?? -Infinity))
+      .sort((a, b) => (lastAttempt(a) ?? -Infinity) - (lastAttempt(b) ?? -Infinity))
     if (stale.length === 0) return
     queue.push(...stale)
     start()
@@ -57,16 +66,21 @@ export function createRefresher(o: RefresherOptions) {
   async function fetchOne(path: string): Promise<boolean> {
     const r = await o.get(`${API_BASE}${path}/?_=${now()}`)
     if (r.ok) {
+      let sets
       try {
-        o.store.saveOk(path, parseAnswer(r.body), now())
+        sets = parseAnswer(r.body)
       } catch (err) {
+        // A 200 that is not the API answer is most likely a block or challenge page.
         log(`refresh: ${path}: ${(err as Error).message}`)
         o.store.saveError(path, 'bad answer', now())
+        pause(undefined)
+        return false
       }
+      o.store.saveOk(path, sets, now())
       return true
     }
     log(`refresh: ${path}: ${r.error}`)
-    if (r.breaker || r.status === undefined || r.status === 429 || r.status >= 500) {
+    if (r.breaker || r.status === undefined || BLOCKED.has(r.status) || r.status >= 500) {
       o.store.saveError(path, r.error, now())
       pause(r.retryAfterMs)
       return false
@@ -88,6 +102,8 @@ export function createRefresher(o: RefresherOptions) {
         current = null
       }
     } catch (err) {
+      // Drop the rest of this run; the next page view queues what is still stale.
+      queue.length = 0
       log(`refresh: run failed: ${(err as Error).message}`)
     } finally {
       current = null

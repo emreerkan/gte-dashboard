@@ -116,14 +116,6 @@ test('404 marks the row and continues', async () => {
   assert.equal(h.r.state().pausedUntil, null)
 })
 
-test('bad answer marks the row and continues', async () => {
-  const h = setup(['a', 'b'], (p) => ({ ok: true, status: 200, body: p === 'a' ? '<html>' : answer }))
-  h.r.onPageView()
-  await h.r.idle()
-  assert.equal(h.store.get('a')!.error, 'bad answer')
-  assert.equal(h.store.get('b')!.sets!.length, 3)
-})
-
 test('state reports running and queue length', async () => {
   const h = setup(['a', 'b'])
   assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null })
@@ -131,4 +123,86 @@ test('state reports running and queue length', async () => {
   assert.equal(h.r.state().running, true)
   await h.r.idle()
   assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null })
+})
+
+test('real client + refresher: 429 with Retry-After 600 sends one request, pauses 15 min', async () => {
+  const { createClient } = await import('../src/client.ts')
+  let t = T0
+  let calls = 0
+  const fetch = (async () => {
+    calls++
+    return new Response('slow down', { status: 429, headers: { 'retry-after': '600' } })
+  }) as unknown as typeof globalThis.fetch
+  const client = createClient({ fetch, sleep: async (ms) => { t += ms }, now: () => t })
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
+  const r = createRefresher({ get: client.get, store, projects: () => [{ path: 'a', label: 'a' }, { path: 'b', label: 'b' }], now: () => t, log: () => {} })
+  r.onPageView()
+  await r.idle()
+  assert.equal(calls, 1)
+  assert.equal(r.state().pausedUntil, T0 + 15 * MIN)
+})
+
+test('real client + refresher: Retry-After 3600 pauses 1 h', async () => {
+  const { createClient } = await import('../src/client.ts')
+  let t = T0
+  const fetch = (async () => new Response('', { status: 429, headers: { 'retry-after': '3600' } })) as unknown as typeof globalThis.fetch
+  const client = createClient({ fetch, sleep: async (ms) => { t += ms }, now: () => t })
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
+  const r = createRefresher({ get: client.get, store, projects: () => [{ path: 'a', label: 'a' }], now: () => t, log: () => {} })
+  r.onPageView()
+  await r.idle()
+  assert.equal(r.state().pausedUntil, T0 + 60 * MIN)
+})
+
+test('403 is a block: pause, and page views send nothing more', async () => {
+  const h = setup(['a', 'b', 'c'], () => ({ ok: false, status: 403, error: 'HTTP 403' }))
+  h.r.onPageView()
+  await h.r.idle()
+  assert.equal(h.fetched().length, 1)
+  assert.equal(h.r.state().pausedUntil, h.clock.get() + 15 * MIN)
+  for (let i = 0; i < 5; i++) { h.r.onPageView(); h.r.refreshAll() }
+  await h.r.idle()
+  assert.equal(h.fetched().length, 1)
+})
+
+test('HTML answer with status 200 (challenge page) pauses too', async () => {
+  const h = setup(['a', 'b'], () => ({ ok: true, status: 200, body: '<html>challenge</html>' }))
+  h.r.onPageView()
+  await h.r.idle()
+  assert.equal(h.fetched().length, 1)
+  assert.notEqual(h.r.state().pausedUntil, null)
+  assert.equal(h.store.get('a')!.error, 'bad answer')
+})
+
+test('a 404 row is not fetched again before its age limit', async () => {
+  const h = setup(['gone', 'b'], (p) => (p === 'gone' ? { ok: false, status: 404, error: 'HTTP 404' } : { ok: true, status: 200, body: answer }))
+  h.r.onPageView()
+  await h.r.idle()
+  assert.equal(h.fetched().length, 2)
+  h.r.onPageView()
+  h.r.refreshAll()
+  assert.equal(h.r.refreshOne('gone'), false)
+  await h.r.idle()
+  assert.equal(h.fetched().length, 2, 'error time counts as the last attempt')
+  h.clock.set(h.clock.get() + 16 * MIN)
+  h.r.onPageView()
+  await h.r.idle()
+  assert.deepEqual(h.fetched().slice(2).sort(), ['b', 'gone'])
+})
+
+test('an unexpected throw does not leave the queue stuck', async () => {
+  let throwOnce = true
+  const h = setup(['a', 'b', 'c'])
+  const store = h.store
+  const orig = store.saveOk
+  store.saveOk = (...args) => {
+    if (throwOnce) { throwOnce = false; throw new Error('disk full') }
+    return orig(...args)
+  }
+  h.r.onPageView()
+  await h.r.idle()
+  assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null }, 'no orphaned queue items')
+  h.r.onPageView()
+  await h.r.idle()
+  assert.ok(store.get('b')?.sets && store.get('c')?.sets, 'b and c fetched on the next page view')
 })

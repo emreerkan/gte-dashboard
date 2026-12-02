@@ -7,7 +7,7 @@ export type HttpResult =
 export type ClientDeps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number }
 export type Client = { get(url: string): Promise<HttpResult> }
 
-function parseRetryAfter(value: string | null, nowMs: number): number | undefined {
+function parseRetryAfter(value: string | null, nowMs: number, cap = RETRY_AFTER_CAP_MS): number | undefined {
   if (value === null) return undefined
   const v = value.trim()
   let ms: number
@@ -17,14 +17,16 @@ function parseRetryAfter(value: string | null, nowMs: number): number | undefine
     if (Number.isNaN(at)) return undefined
     ms = Math.max(0, at - nowMs)
   }
-  return Math.min(ms, RETRY_AFTER_CAP_MS)
+  return Math.min(ms, cap)
 }
 
 /**
  * Polite client for translate.wordpress.org (adapted from polyglots-data's
  * wporg client). Requests never overlap: each get() waits for the previous
  * one and keeps GAP_MS between the end of one request and the start of the
- * next. 429 and 5xx are retried with backoff; after MAX_NETWORK_FAILURES
+ * next. 5xx is retried with backoff (honoring Retry-After, capped). 429 is
+ * not retried: it returns at once with the full Retry-After, and the caller
+ * pauses all requests at least that long. After MAX_NETWORK_FAILURES
  * consecutive network failures every call fails fast (breaker).
  */
 export function createClient(deps: ClientDeps = {}): Client {
@@ -52,7 +54,10 @@ export function createClient(deps: ClientDeps = {}): Client {
         const body = await res.text()
         lastEnd = now()
         if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, body }
-        if (res.status !== 429 && res.status < 500) return { ok: false, status: res.status, error: `HTTP ${res.status}` }
+        if (res.status === 429) {
+          return { ok: false, status: 429, error: 'HTTP 429', retryAfterMs: parseRetryAfter(res.headers.get('retry-after'), now(), Infinity) }
+        }
+        if (res.status < 500) return { ok: false, status: res.status, error: `HTTP ${res.status}` }
         retryAfter = parseRetryAfter(res.headers.get('retry-after'), now())
         last = { ok: false, status: res.status, error: `HTTP ${res.status} after ${ATTEMPTS} attempts`, retryAfterMs: retryAfter }
       } catch (err) {
