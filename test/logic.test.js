@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -134,4 +134,17 @@ test('formatEta rounds up to whole minutes', () => {
   assert.equal(formatEta(60_000), 'about 1 min left')
   assert.equal(formatEta(61_000), 'about 2 min left')
   assert.equal(formatEta(714_000), 'about 12 min left')
+})
+
+test('coreOldest: oldest fetch time in the default view (old branches refresh once a day)', () => {
+  const rows = [
+    { path: 'wp/dev', fetchedAt: 500 },
+    { path: 'wp/7.0.x', fetchedAt: 400 },
+    { path: 'wp/6.9.x', fetchedAt: 300 },
+    { path: 'wp/6.8.x', fetchedAt: 200 },
+    { path: 'wp/4.7.x/admin', fetchedAt: 1 },
+    { path: 'meta/forums', fetchedAt: null },
+  ]
+  assert.equal(coreOldest(rows), 200)
+  assert.equal(coreOldest([{ path: 'wp/dev', fetchedAt: null }]), null)
 })

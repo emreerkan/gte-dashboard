@@ -40,8 +40,9 @@ function writeUrl(s: UiState): void {
 }
 
 /**
- * All page state and server traffic. Core data refreshes after a person interacts with
- * the page (once per 15 min). Locale panels refresh only when a person presses their button.
+ * All page state and server traffic. Core data and locale panels refresh when a person presses
+ * a refresh button. If the server has AUTO_REFRESH on, old core data also refreshes after a
+ * person interacts with the page (once per 15 min).
  */
 export function useDashboard() {
   const [ui, setUi] = useState<UiState>(readUrl)
@@ -58,6 +59,8 @@ export function useDashboard() {
   const extrasTimer = useRef<number | undefined>(undefined)
   const lastView = useRef<number | null>(null)
   const localeRef = useRef(ui.locale)
+  /** From the server (AUTO_REFRESH); off until the first status answer says otherwise. */
+  const autoRefresh = useRef(false)
   localeRef.current = ui.locale
 
   const update = useCallback((patch: Partial<UiState>) => {
@@ -139,11 +142,15 @@ export function useDashboard() {
     if (status && locales.length === 0) void loadLocales()
   }, [status, locales.length, loadLocales])
 
-  // Core data: refresh old data only after a person interacts (crawlers never trigger it).
+  useEffect(() => {
+    autoRefresh.current = status?.autoRefresh ?? false
+  }, [status?.autoRefresh])
+
+  // Core data (only with AUTO_REFRESH): refresh old data after a person interacts (crawlers never trigger it).
   useEffect(() => {
     const onInteraction = () => {
       const t = Date.now()
-      if (document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
+      if (!autoRefresh.current || document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
       lastView.current = t
       api.view().then(() => { statusTimer.current = window.setTimeout(loadStatus, 1000) }, () => {})
     }

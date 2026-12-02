@@ -1,6 +1,7 @@
 import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LocalePicker } from '@/components/locale-picker'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import {
@@ -9,7 +10,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { applyBranchFilter, formatAge, formatEta, latestBranches } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -27,11 +28,8 @@ export function AppSidebar({ d }: { d: Dashboard }) {
     { view: 'links', label: 'Links & tools', icon: <BookOpen /> },
   ]
   // Old release branches refresh only once a day; the age shown is for the default view.
-  const rows = status?.rows ?? []
-  const fetched = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))
-    .map((r) => r.fetchedAt)
-    .filter((t): t is number => t !== null)
-  const oldest = fetched.length ? Math.min(...fetched) : null
+  const oldest = coreOldest(status?.rows ?? [])
+  const old = oldest !== null && d.now() - oldest > CORE_MAX_AGE_MS
 
   return (
     <Sidebar>
@@ -64,7 +62,10 @@ export function AppSidebar({ d }: { d: Dashboard }) {
       </SidebarContent>
       {status && (
         <SidebarFooter className="gap-2 p-3 text-xs text-muted-foreground">
-          <p>Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}</p>
+          <p className="flex items-center gap-2">
+            Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}
+            {old && !status.refreshing && <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">Old</Badge>}
+          </p>
           {status.progress && !status.pausedUntil && (
             <div className="grid gap-1.5" role="status" aria-live="polite">
               <p className="text-foreground">
@@ -78,8 +79,11 @@ export function AppSidebar({ d }: { d: Dashboard }) {
               translate.wordpress.org asked us to wait · resumes at {new Date(status.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
           )}
-          <p>Old core data refreshes when you use the page. Locale panels refresh with their own button.</p>
-          <Button size="sm" variant="outline" disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
+          <p>
+            {status.autoRefresh ? 'Old core data also refreshes when you use the page.' : 'Core data refreshes when someone presses Refresh core data; one refresh serves every locale.'}{' '}
+            Locale panels refresh with their own button.
+          </p>
+          <Button size="sm" variant={old && !status.refreshing && !status.pausedUntil ? 'default' : 'outline'} disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
           </Button>
         </SidebarFooter>

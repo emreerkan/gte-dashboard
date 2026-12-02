@@ -245,7 +245,7 @@ test('the default view (no branch, or the latest 3 branches) is refreshed first,
   assert.deepEqual(h.fetched(), ['wp/6.9.x', 'wp/7.0.x', 'wp/7.1.x/cc', 'wp/dev', 'meta/forums', 'wp/4.7.x', 'wp/4.7.x/admin', 'wp/6.8.x'])
 })
 
-test('page views refresh old branches only after 24 h; buttons refresh them after MIN_AGE', async () => {
+test('page views and the refresh-all button refresh old branches only after 24 h; the row button after MIN_AGE', async () => {
   const paths = ['wp/4.7.x', 'wp/6.7.x/admin', 'wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/dev']
   const h = setup(paths)
   for (const p of paths) h.store.saveOk(p, [], T0 - 60 * MIN)
@@ -253,9 +253,13 @@ test('page views refresh old branches only after 24 h; buttons refresh them afte
   h.r.onPageView()
   await h.r.idle()
   assert.deepEqual(h.fetched(), ['wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/dev', 'wp/4.7.x'], 'wp/6.7.x/admin is 1 h old: not yet')
+  h.clock.set(h.clock.get() + 3 * MIN)
   h.r.refreshAll()
   await h.r.idle()
-  assert.deepEqual(h.fetched().slice(5), ['wp/6.7.x/admin'])
+  assert.deepEqual(h.fetched().slice(5), ['wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/dev'], 'old branch: not yet')
+  assert.equal(h.r.refreshOne('wp/6.7.x/admin'), true)
+  await h.r.idle()
+  assert.deepEqual(h.fetched().slice(9), ['wp/6.7.x/admin'])
 })
 
 test('progress: done, total, current and queue; ETA from gap + 0.5 s, then the run average but never below the gap', async () => {

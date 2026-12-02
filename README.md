@@ -23,18 +23,21 @@ one-click links into translate.wordpress.org.
 
 ## How data is fetched
 
-There is no cron, and loading the page fetches nothing upstream. When a person
-interacts with the page (mouse, scroll, key, touch), the page asks the server once
-(then at most every 15 minutes) to refresh projects whose data is older than 15
-minutes. Old release branches (all but the latest three) wait 24 hours: their
-originals do not change and their translations rarely do. The default view is
-refreshed first. Crawlers and link previews that only load the page cause no upstream
-requests. The server refreshes in the background through one serial queue: one
-request at a time, at least 3 s apart (`GAP_MS`). These refreshes read through the upstream edge
-cache (it keeps answers for 15 minutes), so data can be up to ~30 minutes old;
-the refresh buttons add a cache-busting query. One API answer holds every
-locale, so one GTE's visit refreshes the data for everyone. A per-row button
-refreshes one project if it is older than 2 minutes.
+There is no cron, and neither loading nor using the page fetches anything upstream. Core
+data refreshes when a person presses **Refresh core data**: the server refreshes the
+default view (no release branch, or one of the latest three) if it is older than 2 minutes,
+and the old release branches if they are older than 24 hours (their originals do not
+change and their translations rarely do). A per-row button refreshes one project if it is
+older than 2 minutes. The default view goes first. The server refreshes in the background
+through one serial queue: one request at a time, at least 3 s apart (`GAP_MS`), with a
+cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
+data for everyone. The page shows the progress and an estimate of the time left, and marks
+core data older than 15 minutes as "Old".
+
+With `AUTO_REFRESH=1`, old core data also refreshes when a person interacts with the page
+(mouse, scroll, key, touch; at most every 15 minutes): projects older than 15 minutes (old
+branches: 24 hours), read through the upstream edge cache (15 minutes), so data can be up
+to ~30 minutes old. Crawlers that only load the page never cause upstream requests.
 
 Upstream politeness: User-Agent `gte-dashboard (+ada.tools/gte-dashboard)`. A 429
 is not retried: all requests pause for 15 minutes or `Retry-After`, whichever is
@@ -82,6 +85,7 @@ Environment:
 |---|---|---|
 | `PORT` | `3030` | |
 | `HOST` | `127.0.0.1` | |
+| `AUTO_REFRESH` | off | `1`: old core data also refreshes when a person uses the page |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `3000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |

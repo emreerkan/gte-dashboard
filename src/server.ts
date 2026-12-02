@@ -15,6 +15,8 @@ export type ServerDeps = {
   refresher: Refresher
   extras: Extras
   now?: () => number
+  /** Refresh old core data when a person interacts with the page (POST /api/view). Default off. */
+  autoRefresh?: boolean
 }
 
 const TYPES: Record<string, string> = {
@@ -89,11 +91,13 @@ export function createServer(d: ServerDeps): http.Server {
       const key = url.searchParams.get('locale') ?? ''
       if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
       const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
-      return status ? json(res, 200, status) : json(res, 404, { error: 'unknown locale' })
+      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh) }) : json(res, 404, { error: 'unknown locale' })
     }
     // The page sends this only after a person interacts with it, so bots that only load the
     // page (or poll /api/status) never cause upstream requests.
+    // Off by default: then only the refresh buttons fetch core data.
     if (req.method === 'POST' && path === '/api/view') {
+      if (!d.autoRefresh) return json(res, 202, { queued: false })
       d.refresher.onPageView()
       return json(res, 202, { queued: true })
     }

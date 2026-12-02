@@ -160,3 +160,14 @@ export function projectLink(key: string, p: ProjectRef): string {
 export function otherLocales(locales: string[], wpLocale: string | null): string[] {
   return locales.filter((l) => l !== wpLocale)
 }
+
+/** Core data older than this is marked old (the server's MAX_AGE). */
+export const CORE_MAX_AGE_MS = 900_000
+
+/** Oldest fetch time in the default view; old release branches refresh only once a day. */
+export function coreOldest(rows: { path: string; fetchedAt: number | null }[]): number | null {
+  const t = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))
+    .map((r) => r.fetchedAt)
+    .filter((x): x is number => x !== null)
+  return t.length ? Math.min(...t) : null
+}

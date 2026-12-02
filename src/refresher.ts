@@ -148,9 +148,9 @@ export function createRefresher(o: RefresherOptions) {
     onPageView(): void {
       enqueueStale(MAX_AGE_MS, OLD_BRANCH_MAX_AGE_MS, false)
     },
-    /** Header refresh button: refresh projects older than MIN_AGE, bypassing the edge cache. */
+    /** Refresh-all button: projects older than MIN_AGE (old branches: OLD_BRANCH_MAX_AGE), bypassing the edge cache. */
     refreshAll(): void {
-      enqueueStale(MIN_AGE_MS, MIN_AGE_MS, true)
+      enqueueStale(MIN_AGE_MS, OLD_BRANCH_MAX_AGE_MS, true)
     },
     /** Row refresh button: put one project at the front if older than MIN_AGE. */
     refreshOne(path: string): boolean {

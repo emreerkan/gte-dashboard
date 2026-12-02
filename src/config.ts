@@ -20,7 +20,7 @@ export const MIN_AGE_MS = 120_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   return {
     port: Number(e.PORT ?? 3030),
@@ -29,5 +29,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     basePath,
     // A host can be slower than the default pace, never faster.
     gapMs: Math.max(GAP_MS, Number(e.GAP_MS) || 0),
+    // Off (owner, 2026-12-02): core data refreshes only with the buttons. `1` refreshes old data on interaction again.
+    autoRefresh: e.AUTO_REFRESH === '1',
   }
 }

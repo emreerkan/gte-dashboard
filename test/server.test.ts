@@ -41,9 +41,9 @@ const port = (server.address() as AddressInfo).port
 after(() => server.close())
 
 /** Raw request: the path is sent exactly as given (fetch would normalize `..`). */
-function req(method: string, path: string): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
+function req(method: string, path: string, p = port): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path }, (res) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method, path }, (res) => {
       let body = ''
       res.on('data', (c) => (body += c))
       res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }))
@@ -85,17 +85,34 @@ test('refresh endpoints', async () => {
   assert.equal((await req('GET', '/gte-dashboard/api/refresh')).status, 404)
 })
 
-test('POST /api/view starts the page-view refresh; GET does not', async () => {
+test('auto refresh off (default): POST /api/view refreshes nothing; status says so', async () => {
   calls.length = 0
   const r = await req('POST', '/gte-dashboard/api/view')
   assert.equal(r.status, 202)
-  assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(calls, ['view'])
-  assert.equal((await req('GET', '/gte-dashboard/api/view')).status, 404)
-  assert.deepEqual(calls, ['view'])
-  calls.length = 0
-  assert.equal((await req('POST', '/gte-dashboard/api/view?locale=it')).status, 202)
-  assert.deepEqual(calls, ['view'], 'a page view never refreshes the locale panels')
+  assert.deepEqual(JSON.parse(r.body), { queued: false })
+  assert.deepEqual(calls, [])
+  assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it')).body).autoRefresh, false)
+})
+
+test('auto refresh on: POST /api/view starts the page-view refresh; GET does not', async () => {
+  const on = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, autoRefresh: true })
+  await new Promise<void>((r) => on.listen(0, '127.0.0.1', r))
+  const p = (on.address() as AddressInfo).port
+  try {
+    calls.length = 0
+    const r = await req('POST', '/gte-dashboard/api/view', p)
+    assert.equal(r.status, 202)
+    assert.equal(r.headers['cache-control'], 'no-store')
+    assert.deepEqual(calls, ['view'])
+    assert.equal((await req('GET', '/gte-dashboard/api/view', p)).status, 404)
+    assert.deepEqual(calls, ['view'])
+    calls.length = 0
+    assert.equal((await req('POST', '/gte-dashboard/api/view?locale=it', p)).status, 202)
+    assert.deepEqual(calls, ['view'], 'a page view never refreshes the locale panels')
+    assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it', p)).body).autoRefresh, true)
+  } finally {
+    on.close()
+  }
 })
 
 test('POST /api/extras/refresh refreshes one panel', async () => {

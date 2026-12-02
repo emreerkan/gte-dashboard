@@ -4,7 +4,7 @@ import { LocalePicker } from '@/components/locale-picker'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { formatAge } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreOldest, formatAge } from '@/lib/logic'
 import type { Panel } from '@/lib/types'
 
 export function OverviewView({ d }: { d: Dashboard }) {
@@ -22,6 +22,8 @@ export function OverviewView({ d }: { d: Dashboard }) {
   }
   const x = derive(status, extras, ui.branches, ui.order)
   const now = d.now()
+  const oldest = coreOldest(status?.rows ?? [])
+  const coreFoot = oldest === null ? 'No data yet' : `Updated ${formatAge(now - oldest)} ago${now - oldest > CORE_MAX_AGE_MS ? ' · old' : ''}`
   const age = (p: Panel<unknown> | null | undefined) =>
     !p || p.fetchedAt === null ? 'No data yet' : `Updated ${formatAge(now - p.fetchedAt)} ago${now - p.fetchedAt > p.maxAge ? ' · old' : ''}`
   const top = extras?.top
@@ -29,7 +31,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <Summary d={d} view="core" title="Projects" value={status ? String(x.tabs.work) : '…'} unit="projects need work"
         detail={status ? `${x.tabs.review} to review · ${x.tabs.translate} to translate (${ui.branches === 'latest' ? 'latest 3 branches' : 'all branches'})` : 'Loading…'}
-        foot="Refreshes when you use the page" alert={x.tabs.work > 0} />
+        foot={coreFoot} alert={x.tabs.work > 0} />
       <Summary d={d} view="requests" title="Open requests" value={x.requests ? String(x.requests.open) : '–'} unit="open"
         detail={x.requests ? `${x.requests.noReply} without a reply` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
       <Summary d={d} view="plugins" title="Plugins" value={listCount(x.plugins) ?? '–'} unit="with waiting or fuzzy strings"
