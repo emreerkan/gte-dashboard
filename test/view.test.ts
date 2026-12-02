@@ -1,0 +1,103 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildStatus, listLocales } from '../src/view.ts'
+import { createStore } from '../src/store.ts'
+import { parseAnswer } from '../src/sets.ts'
+
+const NOW = 1_800_000_000_000
+const projects = [
+  { path: 'wp/dev', label: 'WordPress (dev)' },
+  { path: 'meta/forums', label: 'Meta: Forums' },
+  { path: 'wp/7.1.x', label: 'WordPress 7.1.x' },
+]
+const idle = { running: false, queued: 0, pausedUntil: null }
+
+function seeded() {
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-view-')), 'store.json'))
+  store.saveOk('wp/dev', parseAnswer(readFileSync('test/fixtures/wp-dev.json', 'utf8')), NOW - 60_000)
+  store.saveOk('meta/forums', parseAnswer(readFileSync('test/fixtures/meta-forums.json', 'utf8')), NOW - 120_000)
+  return store
+}
+const row = (s: ReturnType<typeof buildStatus>, path: string) => s!.rows.find((r) => r.path === path)!
+
+test('missing set is no-set, not zero', () => {
+  const s = buildStatus('de/formal', projects, seeded(), idle, NOW)!
+  const r = row(s, 'meta/forums')
+  assert.equal(r.state, 'no-set')
+  assert.equal(r.percent, null)
+  assert.equal(r.links, null)
+  assert.equal(r.needsTranslation, false)
+  assert.equal(r.needsReview, false)
+  assert.equal(r.fetchedAt, NOW - 120_000)
+  assert.deepEqual(s.locale, { key: 'de/formal', name: 'German (Formal)', wpLocale: 'de_DE_formal' })
+})
+
+test('needs-work flags for it', () => {
+  const s = buildStatus('it', projects, seeded(), idle, NOW)!
+  const dev = row(s, 'wp/dev')
+  assert.equal(dev.state, 'ok')
+  assert.equal(dev.needsReview, true)
+  assert.equal(dev.needsTranslation, true, 'fuzzy 4 counts as translation work')
+  assert.deepEqual([dev.percent, dev.waiting, dev.untranslated, dev.fuzzy], [98, 103, 0, 4])
+  assert.equal(dev.links!.waiting, 'https://translate.wordpress.org/projects/wp/dev/it/default/?filters%5Bstatus%5D=waiting')
+  const forums = row(s, 'meta/forums')
+  assert.equal(forums.needsReview, false)
+  assert.equal(forums.needsTranslation, false)
+  assert.equal(dev.label, 'WordPress (dev)')
+  assert.equal(s.rows.length, 3)
+  assert.equal(s.now, NOW)
+})
+
+test('never fetched is loading', () => {
+  const s = buildStatus('it', projects, seeded(), idle, NOW)!
+  assert.equal(row(s, 'wp/7.1.x').state, 'loading')
+})
+
+test('failed first fetch is error', () => {
+  const store = seeded()
+  store.saveError('wp/7.1.x', 'HTTP 404', NOW)
+  const r = row(buildStatus('it', projects, store, idle, NOW), 'wp/7.1.x')
+  assert.equal(r.state, 'error')
+  assert.equal(r.error, 'HTTP 404')
+})
+
+test('failed refetch keeps data and marks stale', () => {
+  const store = seeded()
+  store.saveError('wp/dev', 'HTTP 503', NOW)
+  const r = row(buildStatus('it', projects, store, idle, NOW), 'wp/dev')
+  assert.equal(r.state, 'ok')
+  assert.equal(r.stale, true)
+  assert.equal(r.waiting, 103)
+  assert.equal(r.error, 'HTTP 503')
+})
+
+test('refresher state is passed through', () => {
+  const s = buildStatus('it', projects, seeded(), { running: true, queued: 2, pausedUntil: NOW + 5 }, NOW)!
+  assert.equal(s.refreshing, true)
+  assert.equal(s.pausedUntil, NOW + 5)
+})
+
+test('unknown locale is null', () => {
+  assert.equal(buildStatus('xx', projects, seeded(), idle, NOW), null)
+  assert.equal(buildStatus('<script>', projects, seeded(), idle, NOW), null)
+})
+
+test('empty store: all rows loading', () => {
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-view-')), 'store.json'))
+  const s = buildStatus('tr', projects, store, idle, NOW)!
+  assert.deepEqual(s.rows.map((r) => r.state), ['loading', 'loading', 'loading'])
+  assert.deepEqual(s.locale, { key: 'tr', name: 'tr', wpLocale: null })
+})
+
+test('listLocales', () => {
+  const ls = listLocales(projects, seeded())
+  const keys = ls.map((l) => l.key)
+  for (const k of ['ca-val', 'ca/valencia', 'de/formal', 'la', 'it', 'tr', 'de']) assert.ok(keys.includes(k), k)
+  assert.equal(new Set(keys).size, keys.length)
+  assert.equal(ls.find((l) => l.key === 'la')!.wpLocale, null)
+  const names = ls.map((l) => l.name)
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'en')))
+})
