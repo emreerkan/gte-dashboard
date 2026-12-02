@@ -21,6 +21,7 @@ one-click links into translate.wordpress.org.
 - **My list**: each person can hide the projects they do not work on (per locale, kept in
   the browser only). Hidden projects leave the table and every count.
 - The page opens the last locale used in this browser when the URL has none.
+- Light, dark or system colour theme; the choice is kept in the browser.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 

@@ -4,11 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App.tsx'
 import './index.css'
 
-// Follow the system colour scheme (shadcn dark mode uses the .dark class).
-const dark = window.matchMedia('(prefers-color-scheme: dark)')
-const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches)
-applyTheme()
-dark.addEventListener('change', applyTheme)
+// The colour theme: public/theme.js before the first paint, then useTheme (ThemeSwitcher).
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

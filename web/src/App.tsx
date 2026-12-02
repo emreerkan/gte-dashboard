@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
+import { ThemeSwitcher } from '@/components/theme-switcher'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { useDashboard, type View } from '@/hooks/use-dashboard'
 import { CoreView } from '@/views/core'
@@ -29,6 +30,7 @@ export default function App() {
           <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
           <h1 className="font-medium">{TITLES[view]}</h1>
           {status && <span className="truncate text-sm text-muted-foreground">· {status.locale.name}{status.locale.wpLocale ? ` (${status.locale.wpLocale})` : ''}</span>}
+          <div className="ml-auto"><ThemeSwitcher /></div>
         </header>
         <main className="flex flex-col gap-4 p-4 md:p-6">
           {d.error && <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertDescription>{d.error}</AlertDescription></Alert>}
