@@ -26,7 +26,7 @@ const refresher = {
   onPageView: () => { calls.push('view') },
   refreshAll: () => { calls.push('all') },
   refreshOne: (p: string) => { calls.push(`one:${p}`); return true },
-  state: () => ({ running: false, queued: 0, pausedUntil: null }),
+  state: () => ({ running: false, queued: 0, pausedUntil: null, progress: null }),
   idle: async () => {},
 } as Refresher
 const extras = {

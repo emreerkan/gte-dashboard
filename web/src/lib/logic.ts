@@ -62,6 +62,12 @@ export function sortRows<R extends RowLike>(rows: R[], key: SortKey, dir: 'asc' 
   return [...withData, ...rest]
 }
 
+/** Remaining time of a refresh run, in whole minutes. */
+export function formatEta(ms: number): string {
+  if (ms < 60_000) return 'less than 1 min left'
+  return `about ${Math.ceil(ms / 60_000)} min left`
+}
+
 export function formatAge(ms: number): string {
   if (ms < 60_000) return 'now'
   if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m`

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Clock, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -112,7 +112,15 @@ function CoreRow({ r, now, paused, onRefresh }: { r: Row; now: number; paused: b
         </TableCell>
       )}
       <TableCell className="text-right tabular-nums">
-        {r.fetchedAt !== null && (
+        {r.refresh === 'current' ? (
+          <span className="inline-flex items-center gap-1 text-primary">
+            <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" /> updating
+          </span>
+        ) : r.refresh === 'queued' ? (
+          <span className="inline-flex items-center gap-1 text-muted-foreground" title={r.fetchedAt !== null ? `Data is ${formatAge(now - r.fetchedAt)} old; waiting in the refresh queue` : 'Waiting in the refresh queue'}>
+            <Clock className="size-3.5" aria-hidden="true" /> queued
+          </span>
+        ) : r.fetchedAt !== null && (
           <span className={r.stale ? 'inline-flex items-center gap-1 text-amber-700 dark:text-amber-400' : ''} title={r.stale ? `Last refresh failed: ${r.error}` : undefined}>
             {r.stale && <AlertTriangle className="size-3.5" aria-hidden="true" />}
             {formatAge(now - r.fetchedAt)}
@@ -120,7 +128,7 @@ function CoreRow({ r, now, paused, onRefresh }: { r: Row; now: number; paused: b
         )}
       </TableCell>
       <TableCell className="w-10">
-        <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent} onClick={onRefresh}>
+        <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
           <RefreshCw aria-hidden="true" />
         </Button>
       </TableCell>

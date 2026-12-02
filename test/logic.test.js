@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -126,4 +126,12 @@ test('shortcuts: locale links for a default set and a variant', () => {
 test('projectLink and otherLocales', () => {
   assert.equal(projectLink('de/formal', { type: 'plugins', slug: 'akismet' }), 'https://translate.wordpress.org/locale/de/formal/wp-plugins/akismet/')
   assert.deepEqual(otherLocales(['el', 'tr_TR', 'es_ES'], 'tr_TR'), ['el', 'es_ES'])
+})
+
+test('formatEta rounds up to whole minutes', () => {
+  assert.equal(formatEta(0), 'less than 1 min left')
+  assert.equal(formatEta(59_000), 'less than 1 min left')
+  assert.equal(formatEta(60_000), 'about 1 min left')
+  assert.equal(formatEta(61_000), 'about 2 min left')
+  assert.equal(formatEta(714_000), 'about 12 min left')
 })

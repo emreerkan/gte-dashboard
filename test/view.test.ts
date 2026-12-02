@@ -13,7 +13,7 @@ const projects = [
   { path: 'meta/forums', label: 'Meta: Forums' },
   { path: 'wp/7.1.x', label: 'WordPress 7.1.x' },
 ]
-const idle = { running: false, queued: 0, pausedUntil: null }
+const idle = { running: false, queued: 0, pausedUntil: null, progress: null }
 
 function seeded() {
   const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-view-')), 'store.json'))
@@ -75,7 +75,7 @@ test('failed refetch keeps data and marks stale', () => {
 })
 
 test('refresher state is passed through', () => {
-  const s = buildStatus('it', projects, seeded(), { running: true, queued: 2, pausedUntil: NOW + 5 }, NOW)!
+  const s = buildStatus('it', projects, seeded(), { running: true, queued: 2, pausedUntil: NOW + 5, progress: null }, NOW)!
   assert.equal(s.refreshing, true)
   assert.equal(s.pausedUntil, NOW + 5)
 })
@@ -100,4 +100,14 @@ test('listLocales', () => {
   assert.equal(ls.find((l) => l.key === 'la')!.wpLocale, null)
   const names = ls.map((l) => l.name)
   assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'en')))
+})
+
+test('rows show their place in a running refresh; progress has counts and ETA only', () => {
+  const rs = { running: true, queued: 1, pausedUntil: null, progress: { done: 4, total: 6, current: 'wp/dev', queue: ['wp/7.1.x'], etaMs: 21_000 } }
+  const s = buildStatus('it', projects, seeded(), rs, NOW)!
+  assert.equal(row(s, 'wp/dev').refresh, 'current')
+  assert.equal(row(s, 'wp/7.1.x').refresh, 'queued')
+  assert.equal(row(s, 'meta/forums').refresh, null)
+  assert.deepEqual(s.progress, { done: 4, total: 6, etaMs: 21_000 })
+  assert.equal(buildStatus('it', projects, seeded(), idle, NOW)!.progress, null)
 })

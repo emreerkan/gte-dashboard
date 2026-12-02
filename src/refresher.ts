@@ -13,7 +13,11 @@ export type RefresherOptions = {
   log?: (m: string) => void
   /** Shared with other queues that talk to translate.wordpress.org. */
   gate?: Gate
+  /** Expected time per project before a run has measured its own (the request gap plus answer time). */
+  estimateMs?: number
 }
+
+export type Progress = { done: number; total: number; current: string | null; queue: string[]; etaMs: number }
 
 /**
  * Refreshes projects on demand through one serial queue. Whatever the page
@@ -28,6 +32,9 @@ export function createRefresher(o: RefresherOptions) {
   const bust = new Set<string>()
   let current: string | null = null
   let running: Promise<void> | null = null
+  /** The current run: when it started, how many projects it finished, when the last one ended. */
+  let run: { started: number; done: number; lastDoneAt: number } | null = null
+  const estimateMs = o.estimateMs ?? 10_500
   const gate = o.gate ?? createGate({ name: 'refresh', now, log })
   const paused = gate.paused
   /** Last attempt, successful or not: a failing project waits like a fresh one. */
@@ -101,12 +108,16 @@ export function createRefresher(o: RefresherOptions) {
     // Start on the next microtask, so refreshOne() calls in the same tick go first.
     await Promise.resolve()
     const started = now()
+    run = { started, done: 0, lastDoneAt: started }
     let count = 0
     try {
       while (queue.length > 0 && !paused()) {
         current = queue.shift()!
         count++
-        if (!(await fetchOne(current))) break
+        const ok = await fetchOne(current)
+        run.done++
+        run.lastDoneAt = now()
+        if (!ok) break
         current = null
       }
     } catch (err) {
@@ -117,8 +128,18 @@ export function createRefresher(o: RefresherOptions) {
     } finally {
       current = null
       running = null
+      run = null
       log(`refresh: run done, ${count} project(s) in ${Math.round((now() - started) / 1000)} s`)
     }
+  }
+
+  function progress(): Progress | null {
+    if (!run) return null
+    const remaining = queue.length + (current ? 1 : 0)
+    // Average of this run once a project is done; before that, the configured estimate.
+    const per = run.done > 0 ? (run.lastDoneAt - run.started) / run.done : estimateMs
+    const etaMs = Math.max(0, Math.round(remaining * per - (now() - run.lastDoneAt)))
+    return { done: run.done, total: run.done + remaining, current, queue: queue.slice(), etaMs }
   }
 
   return {
@@ -141,8 +162,8 @@ export function createRefresher(o: RefresherOptions) {
       start()
       return true
     },
-    state(): { running: boolean; queued: number; pausedUntil: number | null } {
-      return { running: running !== null, queued: queue.length, pausedUntil: gate.pausedUntil() }
+    state(): { running: boolean; queued: number; pausedUntil: number | null; progress: Progress | null } {
+      return { running: running !== null, queued: queue.length, pausedUntil: gate.pausedUntil(), progress: progress() }
     },
     async idle(): Promise<void> {
       while (running) await running

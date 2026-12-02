@@ -12,7 +12,7 @@ const MIN = 60_000
 const T0 = 1_800_000_000_000
 
 /** Fake upstream: `respond(path)` decides the answer; each call takes 3.5 s of fake time. */
-function setup(paths: string[], respond: (path: string) => HttpResult = () => ({ ok: true, status: 200, body: answer })) {
+function setup(paths: string[], respond: (path: string) => HttpResult = () => ({ ok: true, status: 200, body: answer }), estimateMs?: number) {
   let t = T0
   const urls: string[] = []
   let inFlight = 0
@@ -27,7 +27,7 @@ function setup(paths: string[], respond: (path: string) => HttpResult = () => ({
     return respond(url.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   }
   const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
-  const r = createRefresher({ get, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {} })
+  const r = createRefresher({ get, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {}, estimateMs })
   const fetched = () => urls.map((u) => u.replace('https://translate.wordpress.org/api/projects/', '').replace(/\/(\?_=\d+)?$/, ''))
   return { r, store, urls, fetched, clock: { get: () => t, set: (v: number) => { t = v } }, maxInFlight: () => maxInFlight }
 }
@@ -122,11 +122,12 @@ test('404 marks the row and continues', async () => {
 
 test('state reports running and queue length', async () => {
   const h = setup(['a', 'b'])
-  assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null })
+  const idle = { running: false, queued: 0, pausedUntil: null, progress: null }
+  assert.deepEqual(h.r.state(), idle)
   h.r.onPageView()
   assert.equal(h.r.state().running, true)
   await h.r.idle()
-  assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null })
+  assert.deepEqual(h.r.state(), idle)
 })
 
 test('real client + refresher: 429 with Retry-After 600 sends one request, pauses 15 min', async () => {
@@ -205,7 +206,7 @@ test('an unexpected throw does not leave the queue stuck', async () => {
   }
   h.r.onPageView()
   await h.r.idle()
-  assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null }, 'no orphaned queue items')
+  assert.deepEqual(h.r.state(), { running: false, queued: 0, pausedUntil: null, progress: null }, 'no orphaned queue items')
   h.r.onPageView()
   await h.r.idle()
   assert.ok(store.get('b')?.sets && store.get('c')?.sets, 'b and c fetched on the next page view')
@@ -255,4 +256,16 @@ test('page views refresh old branches only after 24 h; buttons refresh them afte
   h.r.refreshAll()
   await h.r.idle()
   assert.deepEqual(h.fetched().slice(5), ['wp/6.7.x/admin'])
+})
+
+test('progress: done, total, current and queue; ETA from the estimate, then from the run average', async () => {
+  const seen: ReturnType<ReturnType<typeof createRefresher>['state']>['progress'][] = []
+  let h: ReturnType<typeof setup>
+  h = setup(['a', 'b', 'c'], () => { seen.push(h.r.state().progress); return { ok: true, status: 200, body: answer } }, 10_000)
+  h.r.onPageView()
+  await h.r.idle()
+  // The fake request takes 3.5 s; `seen` is read at the end of each request.
+  assert.deepEqual(seen[0], { done: 0, total: 3, current: 'a', queue: ['b', 'c'], etaMs: 30_000 - 3500 })
+  assert.deepEqual(seen[1], { done: 1, total: 3, current: 'b', queue: ['c'], etaMs: 2 * 3500 - 3500 })
+  assert.equal(h.r.state().progress, null)
 })

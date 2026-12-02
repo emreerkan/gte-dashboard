@@ -2,13 +2,14 @@ import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, Refre
 import type { ReactNode } from 'react'
 import { LocalePicker } from '@/components/locale-picker'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { applyBranchFilter, formatAge, latestBranches } from '@/lib/logic'
+import { applyBranchFilter, formatAge, formatEta, latestBranches } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -63,10 +64,20 @@ export function AppSidebar({ d }: { d: Dashboard }) {
       </SidebarContent>
       {status && (
         <SidebarFooter className="gap-2 p-3 text-xs text-muted-foreground">
-          <p>
-            Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}
-            {status.refreshing && ' · refreshing…'}
-          </p>
+          <p>Core data: {oldest === null ? 'loading' : `oldest ${formatAge(d.now() - oldest)}`}</p>
+          {status.progress && !status.pausedUntil && (
+            <div className="grid gap-1.5" role="status" aria-live="polite">
+              <p className="text-foreground">
+                Updating {status.progress.done} of {status.progress.total} · {formatEta(status.progress.etaMs)}
+              </p>
+              <Progress value={(100 * status.progress.done) / Math.max(1, status.progress.total)} aria-label="Core data refresh" />
+            </div>
+          )}
+          {status.pausedUntil && (
+            <p className="text-amber-700 dark:text-amber-400" role="status">
+              translate.wordpress.org asked us to wait · resumes at {new Date(status.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </p>
+          )}
           <p>Old core data refreshes when you use the page. Locale panels refresh with their own button.</p>
           <Button size="sm" variant="outline" disabled={status.refreshing || Boolean(status.pausedUntil)} onClick={d.refreshAll}>
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data

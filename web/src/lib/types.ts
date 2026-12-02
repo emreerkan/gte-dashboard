@@ -4,9 +4,10 @@ import type { ProjectRef, RowLike } from './logic.ts'
 export type LocaleInfo = { key: string; name: string; wpLocale: string | null }
 
 export type Links = { set: string; waiting: string; untranslated: string; fuzzy: string }
-export type Row = RowLike & { stale: boolean; error: string | null; lastModified: string | null; links: Links | null }
+export type Row = RowLike & { stale: boolean; error: string | null; lastModified: string | null; links: Links | null; refresh: 'current' | 'queued' | null }
 
-export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; rows: Row[] }
+export type Progress = { done: number; total: number; etaMs: number }
+export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; progress: Progress | null; rows: Row[] }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
