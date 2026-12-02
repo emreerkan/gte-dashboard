@@ -1,0 +1,53 @@
+{
+ "translation_sets": [
+  {
+   "id": 11,
+   "name": "Italian",
+   "slug": "default",
+   "project_id": 2,
+   "locale": "it",
+   "current_count": 1500,
+   "untranslated_count": 0,
+   "waiting_count": 0,
+   "fuzzy_count": 0,
+   "all_count": 1500,
+   "warnings_count": 0,
+   "percent_translated": 100,
+   "wp_locale": "it_IT",
+   "last_modified": "2026-11-01 10:00:00"
+  },
+  {
+   "id": 12,
+   "name": "Turkish",
+   "slug": "default",
+   "project_id": 2,
+   "locale": "tr",
+   "current_count": 1500,
+   "untranslated_count": 0,
+   "waiting_count": 0,
+   "fuzzy_count": 0,
+   "all_count": 1500,
+   "warnings_count": 0,
+   "percent_translated": 100,
+   "wp_locale": "tr_TR",
+   "last_modified": "2026-11-02 10:00:00"
+  },
+  {
+   "id": 13,
+   "name": "German",
+   "slug": "default",
+   "project_id": 2,
+   "locale": "de",
+   "current_count": 1500,
+   "untranslated_count": 0,
+   "waiting_count": 0,
+   "fuzzy_count": 0,
+   "all_count": 1500,
+   "warnings_count": 0,
+   "percent_translated": 100,
+   "wp_locale": "de_DE",
+   "last_modified": "2026-11-03 10:00:00"
+  }
+ ],
+ "sub_projects": []
+}
