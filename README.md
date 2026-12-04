@@ -90,9 +90,10 @@ toward the limit too (the 429 comes before the cache), so reading through the ca
 does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 
 The locale panels (requests, plugin and theme queues, top 500) refresh by themselves only
-in one case: when a person who has used the page (a click, a key, a scroll) opens the Plugins,
-Themes or Top 500 view, its panels that are past their "Old" age refresh (the shown order of
-a queue; both top 500 lists), each at most once every 15 minutes. Requests and the overview stay manual.
+in one case: when a person who has used the page (a click, a key, a scroll) opens the Requests,
+Plugins, Themes or Top 500 view, its panels older than 15 minutes refresh (the shown order of a
+queue; both top 500 lists; for Requests only the feed, because the plugin counts cost up to 4 API
+calls per request and stay on the button), each at most once every 15 minutes. The overview stays manual.
 Each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
 refreshes only that panel (not again within 15 minutes, `LOCALE_MIN_AGE_MS`). Their sources are the

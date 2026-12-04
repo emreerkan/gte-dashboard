@@ -282,11 +282,29 @@ test('autoPanels: the old panels of the open view, not pending, at most once an 
   assert.deepEqual(autoPanels('themes', 'most', x, now, tried), ['waiting:themes:most'], 'never loaded')
   assert.deepEqual(autoPanels('themes', 'oldest', x, now, tried), [], 'pending')
   assert.deepEqual(autoPanels('top', 'most', x, now, tried), ['stats:plugins'])
-  for (const v of ['requests', 'overview', 'core', 'links']) assert.deepEqual(autoPanels(v, 'most', x, now, tried), [], v)
+  assert.deepEqual(autoPanels('requests', 'most', x, now, tried), ['requests:feed'], 'requests: the feed only')
+  for (const v of ['overview', 'core', 'links']) assert.deepEqual(autoPanels(v, 'most', x, now, tried), [], v)
   tried.set('waiting:plugins:most', now - 10 * 60_000)
   assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), [], 'tried 10 min ago')
   tried.set('waiting:plugins:most', now - 16 * 60_000)
   assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), ['waiting:plugins:most'])
   assert.deepEqual(autoPanels('plugins', 'most', { ...x, pausedUntil: now + 1 }, now, new Map()), [], 'paused')
   assert.deepEqual(autoPanels('plugins', 'most', null, now, new Map()), [])
+})
+
+test('autoPanels: with the server min age, a panel refreshes once it is older than that, not only when Old', () => {
+  const now = 1_800_000_000_000
+  const M = 60_000
+  const panel = (age, maxAge) => ({ data: [], fetchedAt: now - age, error: null, maxAge, pending: false })
+  const x = {
+    minAgeMs: 15 * M,
+    requests: null,
+    waiting: { plugins: { most: panel(16 * M, 60 * M), oldest: panel(10 * M, 60 * M) }, themes: { most: panel(16 * M, 60 * M), oldest: panel(16 * M, 60 * M) } },
+    top: { plugins: panel(50 * M, 360 * M), themes: panel(14 * M, 360 * M) },
+    pausedUntil: null,
+  }
+  assert.deepEqual(autoPanels('themes', 'most', x, now, new Map()), ['waiting:themes:most'])
+  assert.deepEqual(autoPanels('plugins', 'oldest', x, now, new Map()), [])
+  assert.deepEqual(autoPanels('top', 'most', x, now, new Map()), ['stats:plugins'])
+  assert.deepEqual(autoPanels('requests', 'most', x, now, new Map()), [], 'a locale without a requests panel')
 })

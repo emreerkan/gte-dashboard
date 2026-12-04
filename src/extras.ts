@@ -46,7 +46,7 @@ type Host = { get: (url: string) => Promise<HttpResult>; gate: Gate }
 type Snapshot = { day: string; at90: number; at100: number; total: number }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
-export type Source = 'requests' | `waiting:${ProjectType}:${Order}` | `stats:${ProjectType}`
+export type Source = 'requests' | 'requests:feed' | `waiting:${ProjectType}:${Order}` | `stats:${ProjectType}`
 export type RefreshResult = 'queued' | 'fresh' | 'paused' | 'busy' | 'unknown'
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
 /** `counts`: the 4 sub-projects of a plugin (waiting strings are often in a readme), one entry for a theme; empty when unknown. */
@@ -202,7 +202,8 @@ export function createExtras(o: ExtrasOptions) {
     }
   }
 
-  function requestsTask(info: LocaleInfo & { wpLocale: string }): Task {
+  /** `counts`: also queue the API calls for the plugin and theme counts (up to 4 per request). */
+  function requestsTask(info: LocaleInfo & { wpLocale: string }, counts = true): Task {
     const id = `requests:${info.wpLocale}`
     return {
       id,
@@ -225,7 +226,7 @@ export function createExtras(o: ExtrasOptions) {
           if (items.length < FEED_PAGE) break
         }
         saveOk(id, all)
-        queueRequestProjects(all)
+        if (counts) queueRequestProjects(all)
         return true
       },
     }
@@ -330,11 +331,12 @@ export function createExtras(o: ExtrasOptions) {
       const { locale, slug } = splitLocaleKey(key)
       const base = `${LOCALE_BASE}${locale}/${slug}/`
       const [kind, type, order] = source.split(':') as [string, ProjectType | undefined, Order | undefined]
-      if (kind === 'requests' && info.wpLocale && !type) {
+      // `requests:feed` (the page's automatic refresh): the request list only, no plugin counts.
+      if (kind === 'requests' && info.wpLocale && (!type || (type as string) === 'feed')) {
         if (o.make.gate.paused()) return 'paused'
         const id = `requests:${info.wpLocale}`
         if (!old(id, minAge)) return 'fresh'
-        return mk.add(requestsTask({ ...info, wpLocale: info.wpLocale })) ? 'queued' : 'busy'
+        return mk.add(requestsTask({ ...info, wpLocale: info.wpLocale }, !type)) ? 'queued' : 'busy'
       }
       if (!type || !TYPES.includes(type)) return 'unknown'
       if (o.translate.gate.paused()) return 'paused'

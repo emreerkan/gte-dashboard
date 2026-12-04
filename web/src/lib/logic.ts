@@ -250,18 +250,20 @@ export const AUTO_PANEL_EVERY_MS = 15 * 60_000
 
 /**
  * Panels of the open view to refresh by themselves: Plugins and Themes (the shown order), Top 500
- * (both). Only old panels (past their "Old" age), not loading, not paused, each tried at most once
- * per AUTO_PANEL_EVERY_MS (`tried`: source -> time). Requests and the overview stay manual: one
- * requests refresh costs dozens of API calls, and the overview shows every panel.
+ * (both), Requests (the feed only: the plugin counts cost up to 32 API calls, so they stay on the
+ * button). Only panels older than the server's min age, not loading, not paused, each tried at most
+ * once per AUTO_PANEL_EVERY_MS (`tried`: source -> time). The overview stays manual: it shows every panel.
  */
 export function autoPanels(view: string, order: 'most' | 'oldest', x: ExtrasLike | null, now: number, tried: Map<string, number>): string[] {
   if (!x || x.pausedUntil) return []
   const candidates: [string, PanelLike][] =
     view === 'plugins' || view === 'themes' ? [[`waiting:${view}:${order}`, x.waiting[view][order]]]
     : view === 'top' ? [['stats:plugins', x.top.plugins], ['stats:themes', x.top.themes]]
+    : view === 'requests' && x.requests ? [['requests:feed', x.requests]]
     : []
+  // Older than the server's min age (what a button press also needs); older servers: the Old age.
   return candidates
-    .filter(([, p]) => !p.pending && (p.fetchedAt === null || now - p.fetchedAt > p.maxAge))
+    .filter(([, p]) => !p.pending && (p.fetchedAt === null || now - p.fetchedAt > (x.minAgeMs ?? p.maxAge)))
     .filter(([source]) => { const t = tried.get(source); return t === undefined || now - t > AUTO_PANEL_EVERY_MS })
     .map(([source]) => source)
 }

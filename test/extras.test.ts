@@ -262,3 +262,14 @@ test('minAgeMs: a panel button does nothing for data younger than it; the view r
   assert.equal(x.refresh('tr', 'stats:plugins'), 'queued')
   await x.idle()
 })
+
+test('requests:feed refreshes the request list only: no API calls for the plugin counts', async () => {
+  const h = setup()
+  assert.equal(h.x.refresh('tr', 'requests:feed'), 'queued')
+  assert.equal(h.x.view('tr')!.requests!.pending, true)
+  await h.x.idle()
+  assert.ok(h.urls.length >= 1)
+  assert.ok(h.urls.every((u) => u.includes('make.wordpress.org')), 'feed pages only')
+  assert.ok((h.x.view('tr')!.requests!.data?.length ?? 0) > 0)
+  assert.equal(h.x.refresh('tr', 'requests:feed'), 'fresh')
+})

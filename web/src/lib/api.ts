@@ -1,7 +1,7 @@
 import type { Extras, LocaleInfo, Status } from './types.ts'
 
 // All URLs are relative: the page is served under BASE_PATH (e.g. /gte-dashboard/).
-export type Source = 'requests' | `waiting:${'plugins' | 'themes'}:${'most' | 'oldest'}` | `stats:${'plugins' | 'themes'}`
+export type Source = 'requests' | 'requests:feed' | `waiting:${'plugins' | 'themes'}:${'most' | 'oldest'}` | `stats:${'plugins' | 'themes'}`
 
 async function getJson<T>(url: string): Promise<{ status: number; body: T | null }> {
   const res = await fetch(url)

@@ -314,3 +314,9 @@ test('row refresh: limited per client IP (cf-connecting-ip from the local proxy)
     s.close()
   }
 })
+
+test('POST /api/extras/refresh accepts source=requests:feed', async () => {
+  calls.length = 0
+  assert.equal((await req('POST', '/gte-dashboard/api/extras/refresh?locale=it&source=requests:feed')).status, 202)
+  assert.deepEqual(calls, ['extras:it:requests:feed'])
+})
