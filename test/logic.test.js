@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, coreLock, durationText, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -228,4 +228,29 @@ test('activePause: one pause for the whole page, the later of status and extras;
   assert.equal(activePause(now + 60_000, now + 120_000, now), now + 120_000)
   assert.equal(activePause(now - 1, now - 5, now), null, 'an ended pause is no pause')
   assert.equal(activePause(undefined, now - 1, now), null)
+})
+
+test('durationText: minutes under an hour, else hours', () => {
+  assert.equal(durationText(120_000), '2 minutes')
+  assert.equal(durationText(60_000), '1 minute')
+  assert.equal(durationText(3_600_000), '1 hour')
+  assert.equal(durationText(21_600_000), '6 hours')
+})
+
+test('localeRefresh: the server min age (minAgeMs) decides when the button opens', () => {
+  const now = 1_800_000_000_000
+  const panel = (ageMs) => ({ data: [], fetchedAt: now - ageMs, error: null, maxAge: 900_000, pending: false })
+  const x = (age) => ({ requests: panel(age), waiting: { plugins: { most: panel(age), oldest: panel(age) }, themes: { most: panel(age), oldest: panel(age) } }, top: { plugins: panel(age), themes: panel(age) }, pausedUntil: null, minAgeMs: 3_600_000 })
+  assert.deepEqual(localeRefresh(x(1_800_000), now), { pending: false, disabled: true, old: true, why: 'Updated less than 1 hour ago' })
+  assert.equal(localeRefresh(x(3_700_000), now).disabled, false)
+})
+
+test('coreLock: the Refresh core data button opens when a default-view project is older than the lock', () => {
+  const now = 1_800_000_000_000
+  const H = 3_600_000
+  const rows = (ages) => ages.map(([path, age]) => ({ path, fetchedAt: age === null ? null : now - age }))
+  assert.deepEqual(coreLock(rows([['wp/dev', 2 * H], ['wp/6.9.x', 3 * H]]), 6 * H, now), { locked: true, until: now + 3 * H })
+  assert.deepEqual(coreLock(rows([['wp/dev', 2 * H], ['wp/6.9.x', 7 * H]]), 6 * H, now), { locked: false, until: null })
+  assert.deepEqual(coreLock(rows([['wp/dev', null]]), 6 * H, now), { locked: false, until: null }, 'no data yet')
+  assert.deepEqual(coreLock(rows([['wp/dev', 2 * H]]), null, now), { locked: false, until: null }, 'an old server without minAgeMs')
 })

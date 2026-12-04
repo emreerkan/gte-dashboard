@@ -21,6 +21,8 @@ export type ServerDeps = {
   publicUrl?: string | null
   /** Serve the saved data only: every refresh endpoint refuses (READ_ONLY=1). */
   readOnly?: boolean
+  /** When the automatic stop (repeated blocks) switched refresh off; null: not stopped. */
+  stoppedAt?: () => number | null
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -85,6 +87,8 @@ function loadStatic(dir: string, prefix = ''): Map<string, StaticFile> {
 
 export function createServer(d: ServerDeps): http.Server {
   const now = d.now ?? Date.now
+  const stoppedAt = () => d.stoppedAt?.() ?? null
+  const readOnly = () => Boolean(d.readOnly) || stoppedAt() !== null
   const files = loadStatic(d.publicDir)
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
@@ -105,14 +109,14 @@ export function createServer(d: ServerDeps): http.Server {
       return json(res, 200, listLocales(d.projects(), d.store))
     }
     // Read-only mode: nothing may start a request to wordpress.org.
-    if (d.readOnly && req.method === 'POST' && (path === '/api/view' || path === '/api/refresh' || path === '/api/extras/refresh')) {
+    if (readOnly() && req.method === 'POST' && (path === '/api/view' || path === '/api/refresh' || path === '/api/extras/refresh')) {
       return json(res, 503, { error: 'read-only' })
     }
     if (req.method === 'GET' && path === '/api/status') {
       const key = url.searchParams.get('locale') ?? ''
       if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
       const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
-      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: Boolean(d.readOnly) }) : json(res, 404, { error: 'unknown locale' })
+      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: readOnly(), stoppedAt: stoppedAt(), minAgeMs: d.refresher.minAgeMs ?? null }) : json(res, 404, { error: 'unknown locale' })
     }
     // The page sends this only after a person interacts with it, so bots that only load the
     // page (or poll /api/status) never cause upstream requests.
@@ -136,7 +140,7 @@ export function createServer(d: ServerDeps): http.Server {
     if (req.method === 'GET' && path === '/api/extras') {
       const key = url.searchParams.get('locale') ?? ''
       const v = LOCALE_KEY_RE.test(key) ? d.extras.view(key) : null
-      return v ? json(res, 200, { ...v, readOnly: Boolean(d.readOnly) }) : json(res, 404, { error: 'unknown locale' })
+      return v ? json(res, 200, { ...v, readOnly: readOnly(), stoppedAt: stoppedAt() }) : json(res, 404, { error: 'unknown locale' })
     }
     if (req.method === 'POST' && path === '/api/refresh') {
       const p = url.searchParams.get('path')

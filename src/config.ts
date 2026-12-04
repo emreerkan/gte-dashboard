@@ -28,6 +28,10 @@ export const MAX_AGE_MS = 900_000
 export const OLD_BRANCH_MAX_AGE_MS = 86_400_000
 /** Refresh buttons refresh projects older than this. */
 export const MIN_AGE_MS = 120_000
+/** Core lock: no button refreshes core data younger than this (owner, 2026-12-04). */
+export const CORE_MIN_AGE_MS = 6 * 3_600_000
+/** Locale panels: a button does nothing for a panel younger than this. */
+export const LOCALE_MIN_AGE_MS = 3_600_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */

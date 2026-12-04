@@ -15,6 +15,8 @@ export type GateOptions = {
   saved?: GateState | null
   /** Called on every change; `urgent` (a new pause) means "write it now", not on the next debounce. */
   save?: (s: GateState, urgent: boolean) => void
+  /** Called when a pause comes from a block status (429, 403, …): the automatic stop counts them. */
+  onBlock?: () => void
 }
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
@@ -50,13 +52,15 @@ export function createGate(o: GateOptions) {
   return {
     paused: (): boolean => until !== null && now() < until,
     pausedUntil: (): number | null => (until !== null && now() < until ? until : null),
-    pause(retryAfterMs?: number): void {
+    /** `status`: the HTTP status that caused the pause, if any. */
+    pause(retryAfterMs?: number, status?: number): void {
       prune()
       const step = PAUSE_STEPS_MS[Math.min(strikes.length, PAUSE_STEPS_MS.length - 1)]
       strikes.push(now())
       until = now() + Math.max(step, retryAfterMs ?? 0)
       log(`${o.name}: paused until ${new Date(until).toISOString()} (pause ${strikes.length} in 24 h)`)
       save(true)
+      if (status !== undefined && BLOCKED.has(status)) o.onBlock?.()
     },
     lastRequestAt: (): number | null => last,
     /** A request to the host ended at `at`. */

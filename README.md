@@ -30,10 +30,11 @@ one-click links into translate.wordpress.org.
 
 Apart from the night run (below), neither loading nor using the page fetches anything upstream. Core
 data refreshes when a person presses **Refresh core data**: the server refreshes the
-default view (no release branch, or one of the latest three) if it is older than 2 minutes,
-and the old release branches if they are older than 24 hours (their originals do not
-change and their translations rarely do). A per-row button refreshes one project if it is
-older than 2 minutes. The default view goes first. The server refreshes in the background
+default view (no release branch, or one of the latest three) if it is older than 6 hours
+(the core lock, `CORE_MIN_AGE_MS`), and the old release branches if they are older than 24
+hours (their originals do not change and their translations rarely do). A per-row button
+refreshes one project if it is older than 6 hours. While the lock holds, the page disables
+the buttons and shows when they open again. The default view goes first. The server refreshes in the background
 through one serial queue: one request at a time, at least 10 s apart (`GAP_MS`), with a
 cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
 data for everyone. The page shows the progress and an estimate of the time left, and marks
@@ -56,6 +57,11 @@ Read-only mode (`READ_ONLY=1`) is the stop switch: the page stays online with th
 data and a notice, and the service sends no request to wordpress.org. A read-only start
 drops the saved refresh run and forgets the last night run, so switching it off sends nothing
 at once: requests start again with a button press or the next scheduled night run.
+
+The automatic stop: the third block (429, 401/403/407/451) from a wordpress.org host within 24
+hours switches the service to read-only behavior by itself, writes `DATA_DIR/stop.json` and
+logs it. The page explains it. The stop survives restarts; to clear it, stop the service,
+delete `stop.json` and start it again.
 
 Upstream politeness: User-Agent `gte-dashboard (+<PUBLIC_URL without https://>)`, or
 `gte-dashboard (+github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
@@ -82,7 +88,7 @@ does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 The locale panels (requests, plugin and theme queues, top 500) never refresh by
 themselves: each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
-refreshes only that panel (not again within 2 minutes). Their sources are the
+refreshes only that panel (not again within 1 hour, `LOCALE_MIN_AGE_MS`). Their sources are the
 Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they
 share the pause with the project refresh, and at most 120 of these requests per
 host per hour are sent. All presses, from every person and locale, go into one shared
@@ -116,7 +122,7 @@ Environment:
 | `NIGHTLY_UTC` | `23:18` | night run time (UTC, `HH:MM`); `off` turns it off |
 | `READ_ONLY` | off | `1`: serve the saved data only. No request goes to wordpress.org: the refresh endpoints answer 503, the buttons are hidden, the night run is off and a saved refresh run is dropped. The page explains why. Remove it and restart to go back |
 | `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it; also the contact in the User-Agent |
-| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
+| `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) `stop.json` (block times; the automatic stop) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `GAP_MS` | `10000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 

@@ -7,9 +7,10 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
-import { filterRows, formatAge, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
+import { durationText, filterRows, formatAge, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
 import type { Row } from '@/lib/types'
 
+/** Older servers do not send their core lock. */
 const MIN_AGE_MS = 120_000
 const COLS: { key: SortKey; label: string; num?: boolean }[] = [
   { key: 'label', label: 'Project' },
@@ -95,7 +96,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             </TableHeader>
             <TableBody>
               {rows.map((r) => (
-                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} onRefresh={() => d.refreshProject(r.path)}
+                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={d.status?.minAgeMs ?? MIN_AGE_MS} onRefresh={() => d.refreshProject(r.path)}
                   edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} />
               ))}
             </TableBody>
@@ -111,8 +112,8 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, readOnly, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
-  const recent = r.fetchedAt !== null && now - r.fetchedAt <= MIN_AGE_MS
+function CoreRow({ r, now, paused, readOnly, minAgeMs, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
+  const recent = r.fetchedAt !== null && now - r.fetchedAt <= minAgeMs
   return (
     <TableRow className={edit?.hidden ? 'opacity-50' : undefined}>
       {edit && (
@@ -154,7 +155,7 @@ function CoreRow({ r, now, paused, readOnly, onRefresh, edit }: { r: Row; now: n
         )}
       </TableCell>
       <TableCell className="w-10">
-        {!readOnly && <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? 'Refreshed less than 2 minutes ago' : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
+        {!readOnly && <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? `Refreshed less than ${durationText(minAgeMs)} ago; next refresh at ${new Date(r.fetchedAt! + minAgeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
           <RefreshCw aria-hidden="true" />
         </Button>}
       </TableCell>

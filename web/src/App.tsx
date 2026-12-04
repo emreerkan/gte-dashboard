@@ -34,7 +34,20 @@ export default function App() {
         </header>
         <main className="flex flex-col gap-4 p-4 md:p-6">
           {d.error && <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertDescription>{d.error}</AlertDescription></Alert>}
-          {d.readOnly && (
+          {d.readOnly && d.stoppedAt !== null && (
+            <Alert>
+              <AlertTriangle aria-hidden="true" />
+              <AlertTitle>Refresh stopped: no new data</AlertTitle>
+              <AlertDescription>
+                <p>
+                  translate.wordpress.org limited the requests of this dashboard several times today, so the dashboard stopped every
+                  request to it on its own. The maintainer will check it before refresh comes back.
+                </p>
+                <p>Until then you see the last saved data. The update times show how old it is. Thank you for your patience.</p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {d.readOnly && d.stoppedAt === null && (
             <Alert>
               <AlertTriangle aria-hidden="true" />
               <AlertTitle>Read-only for now: no new data</AlertTitle>

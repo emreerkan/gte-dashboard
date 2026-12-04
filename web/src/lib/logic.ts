@@ -171,6 +171,26 @@ export function otherLocales(locales: string[], wpLocale: string | null): string
 /** Core data older than this is marked old (the server's MAX_AGE). */
 export const CORE_MAX_AGE_MS = 900_000
 
+/** A lock length as words: "2 minutes", "1 hour", "6 hours". */
+export function durationText(ms: number): string {
+  const n = ms < 3_600_000 ? Math.round(ms / 60_000) : Math.round(ms / 3_600_000)
+  const unit = ms < 3_600_000 ? 'minute' : 'hour'
+  return `${n} ${unit}${n === 1 ? '' : 's'}`
+}
+
+/**
+ * The core lock: no button refreshes a project younger than `minAgeMs`. The Refresh core data
+ * button opens when the oldest project of the default view is older; `until` is when that happens.
+ */
+export function coreLock(rows: { path: string; fetchedAt: number | null }[], minAgeMs: number | null | undefined, now: number): { locked: boolean; until: number | null } {
+  if (!minAgeMs) return { locked: false, until: null }
+  const view = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))
+  if (view.some((r) => r.fetchedAt === null)) return { locked: false, until: null }
+  const oldest = coreOldest(rows)
+  if (oldest === null || now - oldest > minAgeMs) return { locked: false, until: null }
+  return { locked: true, until: oldest + minAgeMs }
+}
+
 /** Oldest fetch time in the default view; old release branches refresh only once a day. */
 export function coreOldest(rows: { path: string; fetchedAt: number | null }[]): number | null {
   const t = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))
@@ -201,6 +221,8 @@ export function toggleHidden(stored: unknown, key: string, path: string): Hidden
 
 type PanelLike = { fetchedAt: number | null; maxAge: number; pending: boolean }
 type ExtrasLike = {
+  /** The server's EXTRAS min age; older servers do not send it. */
+  minAgeMs?: number
   requests: PanelLike | null
   waiting: Record<'plugins' | 'themes', Record<'most' | 'oldest', PanelLike>>
   top: Record<'plugins' | 'themes', PanelLike>
@@ -216,10 +238,11 @@ export function localeRefresh(x: ExtrasLike | null, now: number): { pending: boo
     .filter((p): p is PanelLike => p !== null)
   const pending = panels.some((p) => p.pending)
   const old = panels.some((p) => p.fetchedAt === null || now - p.fetchedAt > p.maxAge)
-  const due = panels.some((p) => p.fetchedAt === null || now - p.fetchedAt > PANEL_MIN_AGE_MS)
+  const minAge = x.minAgeMs ?? PANEL_MIN_AGE_MS
+  const due = panels.some((p) => p.fetchedAt === null || now - p.fetchedAt > minAge)
   if (pending) return { pending, disabled: true, old, why: 'Loading…' }
   if (x.pausedUntil) return { pending, disabled: true, old, why: 'translate.wordpress.org asked us to slow down' }
-  if (!due) return { pending, disabled: true, old, why: 'Updated less than 2 minutes ago' }
+  if (!due) return { pending, disabled: true, old, why: `Updated less than ${durationText(minAge)} ago` }
   return { pending, disabled: false, old, why: 'Load requests, plugins, themes and top 500 for this locale' }
 }
 

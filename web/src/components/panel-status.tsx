@@ -2,19 +2,20 @@ import { RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatAge } from '@/lib/logic'
+import { durationText, formatAge } from '@/lib/logic'
 import type { Panel } from '@/lib/types'
 
+/** Older servers do not send their min age. */
 const MIN_AGE_MS = 120_000
 
 /** Data age, an "old" marker and the panel's own refresh button. Panels never refresh by themselves. */
-export function PanelStatus({ panel, now, paused, readOnly = false, onRefresh }: { panel: Panel<unknown> | null; now: number; paused: boolean; readOnly?: boolean; onRefresh: () => void }) {
+export function PanelStatus({ panel, now, paused, readOnly = false, minAgeMs = MIN_AGE_MS, onRefresh }: { panel: Panel<unknown> | null; now: number; paused: boolean; readOnly?: boolean; minAgeMs?: number; onRefresh: () => void }) {
   if (!panel) return null
   const age = panel.fetchedAt === null ? null : now - panel.fetchedAt
   const old = age === null || age > panel.maxAge
-  const recent = age !== null && age <= MIN_AGE_MS
+  const recent = age !== null && age <= minAgeMs
   const disabled = panel.pending || paused || recent
-  const why = panel.pending ? 'Loading…' : paused ? 'translate.wordpress.org asked us to slow down' : recent ? 'Updated less than 2 minutes ago' : 'Load the latest data for this panel'
+  const why = panel.pending ? 'Loading…' : paused ? 'translate.wordpress.org asked us to slow down' : recent ? `Updated less than ${durationText(minAgeMs)} ago; next refresh at ${new Date(panel.fetchedAt! + minAgeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Load the latest data for this panel'
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       {age === null ? <span>No data yet</span> : <span>Updated {formatAge(age) === 'now' ? 'just now' : `${formatAge(age)} ago`}</span>}

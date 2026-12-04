@@ -311,3 +311,21 @@ test('refreshEverything (night run): every project older than MIN_AGE, old branc
   assert.deepEqual(h.fetched(), ['wp/6.8.x', 'wp/6.9.x', 'wp/7.0.x', 'wp/4.7.x', 'wp/6.7.x/admin'])
   assert.ok(h.urls.every((u) => /\?_=\d+$/.test(u)), 'all bypass the edge cache')
 })
+
+test('minAgeMs (core lock): no button refreshes core data younger than it', async () => {
+  const paths = ['wp/6.9.x', 'wp/dev']
+  let t = T0
+  const urls: string[] = []
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
+  const r = createRefresher({ get: async (u) => { urls.push(u); return { ok: true, status: 200, body: answer } }, store, projects: () => paths.map((path) => ({ path, label: path })), now: () => t, log: () => {}, minAgeMs: 6 * 60 * MIN })
+  assert.equal(r.minAgeMs, 6 * 60 * MIN)
+  store.saveOk('wp/6.9.x', [], T0 - 5 * 60 * MIN)
+  store.saveOk('wp/dev', [], T0 - 7 * 60 * MIN)
+  r.refreshAll()
+  assert.equal(r.refreshOne('wp/6.9.x'), false, '5 h old: locked')
+  r.onPageView()
+  r.resume({ paths: ['wp/6.9.x'], bust: [] })
+  await r.idle()
+  assert.equal(urls.length, 1)
+  assert.match(urls[0], /wp\/dev/)
+})

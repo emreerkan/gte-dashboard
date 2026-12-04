@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive, listCount } from '@/lib/derive'
-import { CORE_MAX_AGE_MS, coreOldest, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -35,6 +35,8 @@ export function AppSidebar({ d }: { d: Dashboard }) {
   // Old release branches refresh only once a day; the age shown is for the default view.
   const oldest = coreOldest(status?.rows ?? [])
   const old = oldest !== null && d.now() - oldest > CORE_MAX_AGE_MS
+  const lock = coreLock(status?.rows ?? [], status?.minAgeMs, d.now())
+  const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   return (
     <Sidebar>
@@ -94,11 +96,13 @@ export function AppSidebar({ d }: { d: Dashboard }) {
           ) : (<>
           <p>
             {status.autoRefresh ? 'Old core data also refreshes when you use the page.' : 'Core data refreshes when someone presses Refresh core data; one refresh serves every locale.'}{' '}
+            {status.minAgeMs ? `After a refresh, core data stays locked for ${durationText(status.minAgeMs)}.` : ''}{' '}
             Refresh locale data loads every panel of this locale; each panel also has its own button.
           </p>
-          <Button size="sm" variant={old && !status.refreshing && !d.pausedUntil ? 'default' : 'outline'} disabled={status.refreshing || Boolean(d.pausedUntil)} onClick={d.refreshAll}>
+          <Button size="sm" variant={old && !lock.locked && !status.refreshing && !d.pausedUntil ? 'default' : 'outline'} disabled={lock.locked || status.refreshing || Boolean(d.pausedUntil)} onClick={d.refreshAll}>
             <RefreshCw className={status.refreshing ? 'animate-spin' : ''} aria-hidden="true" /> Refresh core data
           </Button>
+          {lock.locked && lock.until !== null && !status.refreshing && <p>Core data is locked until {hm(lock.until)}.</p>}
           {ui.locale && <LocaleRefreshButton d={d} />}
           </>)}
         </SidebarFooter>

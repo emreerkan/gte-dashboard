@@ -57,6 +57,8 @@ export type ExtrasView = {
   waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
+  /** A refresh button does nothing for data younger than this. */
+  minAgeMs: number
   /** This locale's place in the translate.wordpress.org queue; null when it has nothing queued. */
   queue: { ahead: number; etaMs: number } | null
 }
@@ -73,6 +75,8 @@ export type ExtrasOptions = {
   gapMs?: number
   /** At most this many tasks wait per host; a press over it is answered `busy`. */
   maxQueue?: number
+  /** A refresh button does nothing for data younger than this. Default EXTRAS_MIN_AGE. */
+  minAgeMs?: number
 }
 
 type Task = { id: string; run: () => Promise<boolean> }
@@ -151,6 +155,7 @@ export function createExtras(o: ExtrasOptions) {
   const log = o.log ?? console.log
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const gapMs = o.gapMs ?? 10_000
+  const minAge = o.minAgeMs ?? EXTRAS_MIN_AGE
   const runnerOpts = { now, log, sleep, maxQueue: o.maxQueue ?? MAX_QUEUE }
   const tr = createRunner(o.translate, runnerOpts, 'translate.wordpress.org')
   const mk = createRunner(o.make, runnerOpts, 'make.wordpress.org')
@@ -180,7 +185,7 @@ export function createExtras(o: ExtrasOptions) {
     log(`extras: ${id}: ${r.error}`)
     saveError(id, r.error)
     if (mustPause(r)) {
-      host.gate.pause(r.retryAfterMs)
+      host.gate.pause(r.retryAfterMs, r.status)
       return false
     }
     return null
@@ -211,7 +216,7 @@ export function createExtras(o: ExtrasOptions) {
           if (!r.ok) {
             log(`extras: ${id}: ${r.error}`)
             saveError(id, r.error)
-            if (mustPause(r)) { o.make.gate.pause(r.retryAfterMs); return false }
+            if (mustPause(r)) { o.make.gate.pause(r.retryAfterMs, r.status); return false }
             return true
           }
           const items = parsed(id, () => parseRequestsFeed(r.body))
@@ -252,7 +257,7 @@ export function createExtras(o: ExtrasOptions) {
     for (const r of reqs.slice(0, MAX_REQUEST_PROJECTS)) {
       const p = r.projects[0]
       if (!p) continue
-      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, EXTRAS_MIN_AGE)) tr.add(projectTask(part.path))
+      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, minAge)) tr.add(projectTask(part.path))
     }
   }
 
@@ -318,7 +323,7 @@ export function createExtras(o: ExtrasOptions) {
   }
 
   return {
-    /** A refresh button: queue exactly one panel's source, unless it is younger than EXTRAS_MIN_AGE. */
+    /** A refresh button: queue exactly one panel's source, unless it is younger than minAge. */
     refresh(key: string, source: Source): RefreshResult {
       const info = o.locale(key)
       if (!info) return 'unknown'
@@ -328,19 +333,19 @@ export function createExtras(o: ExtrasOptions) {
       if (kind === 'requests' && info.wpLocale && !type) {
         if (o.make.gate.paused()) return 'paused'
         const id = `requests:${info.wpLocale}`
-        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        if (!old(id, minAge)) return 'fresh'
         return mk.add(requestsTask({ ...info, wpLocale: info.wpLocale })) ? 'queued' : 'busy'
       }
       if (!type || !TYPES.includes(type)) return 'unknown'
       if (o.translate.gate.paused()) return 'paused'
       if (kind === 'waiting' && order && order in ORDERS) {
         const id = `waiting:${key}:${type}:${order}`
-        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        if (!old(id, minAge)) return 'fresh'
         return tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards)) ? 'queued' : 'busy'
       }
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
-        if (!old(id, EXTRAS_MIN_AGE)) return 'fresh'
+        if (!old(id, minAge)) return 'fresh'
         return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows))) ? 'queued' : 'busy'
       }
       return 'unknown'
@@ -348,7 +353,7 @@ export function createExtras(o: ExtrasOptions) {
 
     /**
      * "Refresh locale data" button and the night run: queue every panel of one locale (each one
-     * unless younger than EXTRAS_MIN_AGE). 'queued' if any panel was queued.
+     * unless younger than minAge). 'queued' if any panel was queued.
      */
     refreshLocale(key: string): RefreshResult {
       if (!o.locale(key)) return 'unknown'
@@ -388,6 +393,7 @@ export function createExtras(o: ExtrasOptions) {
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
         pausedUntil: o.translate.gate.pausedUntil() ?? o.make.gate.pausedUntil(),
+        minAgeMs: minAge,
         queue: queuePlace(key),
       }
     },

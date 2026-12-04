@@ -15,6 +15,8 @@ export type RefresherOptions = {
   gate?: Gate
   /** The client's gap between requests: the floor of the time per project in the ETA. */
   gapMs?: number
+  /** No button refreshes a project younger than this (the core lock). Default MIN_AGE_MS. */
+  minAgeMs?: number
 }
 
 export type Progress = { done: number; total: number; current: string | null; queue: string[]; etaMs: number }
@@ -35,6 +37,7 @@ export function createRefresher(o: RefresherOptions) {
   /** The current run: when it started, how many projects it finished, when the last one ended. */
   let run: { started: number; done: number; lastDoneAt: number } | null = null
   const gapMs = o.gapMs ?? 10_000
+  const minAge = o.minAgeMs ?? MIN_AGE_MS
   const gate = o.gate ?? createGate({ name: 'refresh', now, log })
   const paused = gate.paused
   /** Last attempt, successful or not: a failing project waits like a fresh one. */
@@ -70,8 +73,8 @@ export function createRefresher(o: RefresherOptions) {
     running ??= loop()
   }
 
-  function pause(retryAfterMs: number | undefined): void {
-    gate.pause(retryAfterMs)
+  function pause(retryAfterMs: number | undefined, status?: number): void {
+    gate.pause(retryAfterMs, status)
     queue.length = 0
     bust.clear()
   }
@@ -97,7 +100,7 @@ export function createRefresher(o: RefresherOptions) {
     log(`refresh: ${path}: ${r.error}`)
     if (mustPause(r)) {
       o.store.saveError(path, r.error, now())
-      pause(r.retryAfterMs)
+      pause(r.retryAfterMs, r.status)
       return false
     }
     o.store.saveError(path, `HTTP ${r.status}`, now())
@@ -144,21 +147,23 @@ export function createRefresher(o: RefresherOptions) {
   }
 
   return {
+    /** No button refreshes a project younger than this. */
+    minAgeMs: minAge,
     /** A person used the page: refresh projects older than MAX_AGE (old branches: OLD_BRANCH_MAX_AGE), through the edge cache. */
     onPageView(): void {
-      enqueueStale(MAX_AGE_MS, OLD_BRANCH_MAX_AGE_MS, false)
+      enqueueStale(Math.max(MAX_AGE_MS, minAge), Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), false)
     },
-    /** Refresh-all button: projects older than MIN_AGE (old branches: OLD_BRANCH_MAX_AGE), bypassing the edge cache. */
+    /** Refresh-all button: projects older than minAgeMs (old branches: OLD_BRANCH_MAX_AGE), bypassing the edge cache. */
     refreshAll(): void {
-      enqueueStale(MIN_AGE_MS, OLD_BRANCH_MAX_AGE_MS, true)
+      enqueueStale(minAge, Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), true)
     },
-    /** Night run: every project older than MIN_AGE, old branches too, bypassing the edge cache. */
+    /** Night run: every project older than minAgeMs, old branches too, bypassing the edge cache. */
     refreshEverything(): void {
-      enqueueStale(MIN_AGE_MS, MIN_AGE_MS, true)
+      enqueueStale(minAge, minAge, true)
     },
-    /** Row refresh button: put one project at the front if older than MIN_AGE. */
+    /** Row refresh button: put one project at the front if older than minAgeMs. */
     refreshOne(path: string): boolean {
-      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, MIN_AGE_MS)) return false
+      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, minAge)) return false
       if (path === current) return true
       bust.add(path)
       const i = queue.indexOf(path)
@@ -176,7 +181,7 @@ export function createRefresher(o: RefresherOptions) {
     resume(saved: { paths: string[]; bust: string[] }): void {
       if (paused()) return
       const known = new Set(o.projects().map((p) => p.path))
-      const paths = saved.paths.filter((p) => known.has(p) && olderThan(p, MIN_AGE_MS) && !isQueued(p))
+      const paths = saved.paths.filter((p) => known.has(p) && olderThan(p, minAge) && !isQueued(p))
       if (paths.length === 0) return
       for (const p of saved.bust) if (paths.includes(p)) bust.add(p)
       queue.push(...paths)

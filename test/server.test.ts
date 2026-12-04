@@ -173,7 +173,7 @@ test('GET /api/extras reads only', async () => {
   const r = await req('GET', '/gte-dashboard/api/extras?locale=it')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(r.body), { requests: null, readOnly: false })
+  assert.deepEqual(JSON.parse(r.body), { requests: null, readOnly: false, stoppedAt: null })
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=xx')).status, 404)
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=%3Cx%3E')).status, 404)
   assert.deepEqual(calls, [])
@@ -249,4 +249,27 @@ test('withPublicUrl: fills the absolute URLs of the share tags, or drops those t
   assert.doesNotMatch(off, /__PUBLIC_URL__|og:url|og:image/)
   assert.match(off, /og:title/)
   assert.equal(withPublicUrl(html, 'https://example.org/x/'), withPublicUrl(html, 'https://example.org/x'), 'a trailing slash does not matter')
+})
+
+test('readOnly as a function: an automatic stop refuses refreshes from that moment; status and extras show stoppedAt', async () => {
+  let stoppedAt: number | null = null
+  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher: { ...refresher, minAgeMs: 21_600_000 } as Refresher, extras, stoppedAt: () => stoppedAt })
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
+  const p = (s.address() as AddressInfo).port
+  try {
+    calls.length = 0
+    assert.equal((await req('POST', '/gte-dashboard/api/refresh', p)).status, 202)
+    const st = JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it', p)).body)
+    assert.equal(st.minAgeMs, 21_600_000)
+    assert.equal(st.stoppedAt, null)
+    stoppedAt = 1_800_000_000_000
+    assert.equal((await req('POST', '/gte-dashboard/api/refresh', p)).status, 503)
+    assert.deepEqual(calls, ['all'])
+    const st2 = JSON.parse((await req('GET', '/gte-dashboard/api/status?locale=it', p)).body)
+    assert.equal(st2.readOnly, true)
+    assert.equal(st2.stoppedAt, 1_800_000_000_000)
+    assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/extras?locale=it', p)).body).stoppedAt, 1_800_000_000_000)
+  } finally {
+    s.close()
+  }
 })

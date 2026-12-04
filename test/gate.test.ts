@@ -90,3 +90,14 @@ test('stepped pause: the pause count survives a restart', () => {
   b.g.pause()
   assert.equal(b.g.pausedUntil(), T0 + 30 * MIN, 'the second pause of the day')
 })
+
+test('a pause for a block status (429, 403, …) calls onBlock; 5xx, network and parse pauses do not', () => {
+  const blocks: number[] = []
+  const g = createGate({ name: 'h', now: () => T0, log: () => {}, onBlock: () => blocks.push(1) })
+  g.pause(undefined, 503)
+  g.pause(undefined)
+  assert.equal(blocks.length, 0)
+  g.pause(60_000, 429)
+  g.pause(undefined, 403)
+  assert.equal(blocks.length, 2)
+})

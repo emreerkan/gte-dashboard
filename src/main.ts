@@ -4,12 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { createClient } from './client.ts'
 import { createExtras, type ExtrasEntry } from './extras.ts'
 import { createGate, type GateState } from './gate.ts'
-import { env } from './config.ts'
+import { CORE_MIN_AGE_MS, LOCALE_MIN_AGE_MS, env } from './config.ts'
 import { ACTIVE_WINDOW_MS, RUN_LIMIT_MS, activeLocales, createNightly, runNight } from './nightly.ts'
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
 import { createServer } from './server.ts'
 import { settleStartup } from './startup.ts'
+import { createStop } from './stop.ts'
 import { createJsonMap, createStore } from './store.ts'
 import { listLocales } from './view.ts'
 
@@ -22,35 +23,41 @@ const state = createJsonMap<unknown>(join(cfg.dataDir, 'state.json'), 'state')
 // Read-only mode: a second guard under the server's refusals. Any request that still gets
 // this far fails here and never reaches the network.
 const blocked = (): Promise<Response> => Promise.reject(new Error('read-only mode: no requests to wordpress.org'))
+// The automatic stop: the third block (429, 403, …) in 24 h switches refresh off until the owner clears it.
+const stop = createStop({ file: join(cfg.dataDir, 'stop.json') })
+const readOnly = () => cfg.readOnly || stop.stoppedAt() !== null
+const guarded: typeof fetch = (input, init) => (readOnly() ? blocked() : globalThis.fetch(input, init))
 function host(name: string, gapMs?: number) {
   const key = `gate:${name}`
   const gate = createGate({
     name,
     saved: state.data.get(key) as GateState | undefined,
+    onBlock: () => stop.block(name),
     save: (s, urgent) => {
       state.set(key, s)
       if (urgent) void state.flush()
     },
   })
-  const client = createClient(cfg.readOnly ? { fetch: blocked } : {}, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
+  const client = createClient({ fetch: guarded }, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
   return { get: client.get, gate }
 }
 // One gate per host: a 429 on translate.wordpress.org stops the project refresh and the extras.
 const translate = host('translate.wordpress.org', cfg.gapMs)
 const make = host('make.wordpress.org')
-const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs })
+const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs, minAgeMs: CORE_MIN_AGE_MS })
 // A read-only start drops the saved run and the night run time, so switching read-only off
 // later sends no burst of requests (see settleStartup).
-const saved = settleStartup({ get: (k) => state.data.get(k), set: (k, v) => state.set(k, v) }, cfg.readOnly)
+const saved = settleStartup({ get: (k) => state.data.get(k), set: (k, v) => state.set(k, v) }, readOnly())
 if (saved) refresher.resume(saved)
 const resumed = refresher.pending().paths.length
-if (cfg.readOnly) void state.flush()
+if (readOnly()) void state.flush()
 const extrasMap = createJsonMap<ExtrasEntry>(join(cfg.dataDir, 'extras.json'), 'entries')
 const extras = createExtras({
   translate,
   make,
   map: extrasMap,
   gapMs: cfg.gapMs,
+  minAgeMs: LOCALE_MIN_AGE_MS,
   locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
 })
 // Panel button presses per locale: the night run refreshes the locales with one in the last 7 days.
@@ -93,12 +100,12 @@ if (!existsSync(join(publicDir, 'index.html'))) {
   console.error(`gte-dashboard: ${publicDir}/index.html is missing; run \`npm run build\` first`)
   process.exit(1)
 }
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, onActivity, publicUrl: cfg.publicUrl })
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, onActivity, publicUrl: cfg.publicUrl })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
   console.log(
-    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
+    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
       `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +
@@ -110,7 +117,7 @@ server.listen(cfg.port, cfg.host, () => {
 async function shutdown(signal: string): Promise<void> {
   console.log(`gte-dashboard: ${signal}, shutting down`)
   server.close()
-  if (!cfg.readOnly) state.set('refresh:pending', refresher.pending())
+  if (!readOnly()) state.set('refresh:pending', refresher.pending())
   await Promise.all([store.flush(), extrasMap.flush(), state.flush()])
   process.exit(0)
 }

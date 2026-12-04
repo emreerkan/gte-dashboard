@@ -242,3 +242,23 @@ test('view: the queue position of a locale (requests ahead, time estimate)', asy
   await h.x.idle()
   assert.equal(h.x.view('de')!.queue, null)
 })
+
+test('minAgeMs: a panel button does nothing for data younger than it; the view reports it', async () => {
+  let t = T0
+  const urls: string[] = []
+  const opts = { now: () => t, log: () => {}, sleep: async (ms: number) => { t += ms } }
+  const gate = createGate({ name: 'translate', ...opts })
+  const get = async (url: string) => { urls.push(url); return defaultRespond(url) }
+  const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
+  const x = createExtras({ translate: { get, gate }, make: { get, gate: createGate({ name: 'make', ...opts }) }, map, locale: (k) => (k === 'tr' ? TR : null), minAgeMs: HOUR, ...opts })
+  assert.equal(x.refresh('tr', 'stats:plugins'), 'queued')
+  await x.idle()
+  t = T0 + 59 * 60_000
+  assert.equal(x.refresh('tr', 'stats:plugins'), 'fresh')
+  assert.equal(x.refreshLocale('tr'), 'queued', 'the other panels have no data yet')
+  await x.idle()
+  assert.equal(x.view('tr')!.minAgeMs, HOUR)
+  t = T0 + HOUR + 1
+  assert.equal(x.refresh('tr', 'stats:plugins'), 'queued')
+  await x.idle()
+})

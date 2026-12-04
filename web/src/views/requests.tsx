@@ -18,7 +18,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
         <CardDescription>
           Unresolved posts for <code>{wpLocale ?? d.ui.locale}</code> on the Polyglots site (PTE requests and review requests), with the status of the plugin or theme they name.
         </CardDescription>
-        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} onRefresh={() => d.refreshPanel('requests')} /></CardAction>
+        <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel('requests')} /></CardAction>
       </CardHeader>
       <CardContent>
         {!d.extras ? <p className="text-sm text-muted-foreground">Loading…</p>
