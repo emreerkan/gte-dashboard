@@ -89,8 +89,11 @@ at the 10 s gap, a 429 came after 12 to 13 requests in about 3.5 minutes. Answer
 toward the limit too (the 429 comes before the cache), so reading through the cache
 does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 
-The locale panels (requests, plugin and theme queues, top 500) never refresh by
-themselves: each panel shows its data age, is marked "Old" after 15 minutes
+The locale panels (requests, plugin and theme queues, top 500) refresh by themselves only
+in one case: when a person who has used the page (a click, a key, a scroll) opens the Plugins,
+Themes or Top 500 view, its panels that are past their "Old" age refresh (the shown order of
+a queue; both top 500 lists), each at most once an hour. Requests and the overview stay manual.
+Each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
 refreshes only that panel (not again within 1 hour, `LOCALE_MIN_AGE_MS`). Their sources are the
 Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they

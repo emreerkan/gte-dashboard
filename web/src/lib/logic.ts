@@ -245,6 +245,27 @@ type ExtrasLike = {
 /** The server skips panels younger than this (EXTRAS_MIN_AGE). */
 const PANEL_MIN_AGE_MS = 120_000
 
+/** The page tries an automatic refresh of one panel at most this often (the server's own limit is the same). */
+export const AUTO_PANEL_EVERY_MS = 3_600_000
+
+/**
+ * Panels of the open view to refresh by themselves: Plugins and Themes (the shown order), Top 500
+ * (both). Only old panels (past their "Old" age), not loading, not paused, each tried at most once
+ * per AUTO_PANEL_EVERY_MS (`tried`: source -> time). Requests and the overview stay manual: one
+ * requests refresh costs dozens of API calls, and the overview shows every panel.
+ */
+export function autoPanels(view: string, order: 'most' | 'oldest', x: ExtrasLike | null, now: number, tried: Map<string, number>): string[] {
+  if (!x || x.pausedUntil) return []
+  const candidates: [string, PanelLike][] =
+    view === 'plugins' || view === 'themes' ? [[`waiting:${view}:${order}`, x.waiting[view][order]]]
+    : view === 'top' ? [['stats:plugins', x.top.plugins], ['stats:themes', x.top.themes]]
+    : []
+  return candidates
+    .filter(([, p]) => !p.pending && (p.fetchedAt === null || now - p.fetchedAt > p.maxAge))
+    .filter(([source]) => { const t = tried.get(source); return t === undefined || now - t > AUTO_PANEL_EVERY_MS })
+    .map(([source]) => source)
+}
+
 /** State of the "Refresh locale data" button: every locale panel in one press. */
 export function localeRefresh(x: ExtrasLike | null, now: number): { pending: boolean; disabled: boolean; old: boolean; why: string } {
   if (!x) return { pending: false, disabled: true, old: false, why: 'Loading…' }

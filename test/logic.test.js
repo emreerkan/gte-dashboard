@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -264,4 +264,29 @@ test('rowLimitState: row buttons per IP, with a countdown', () => {
   assert.deepEqual(rowLimitState({ used: 5, max: 5, nextAt: now + 42_000, pending: 3 }, now), { locked: true, text: 'You used 5 of 5 row refreshes · the buttons open again in 0:42' })
   assert.deepEqual(rowLimitState({ used: 0, max: 5, nextAt: null, pending: 5 }, now), { locked: true, text: '5 of your requests are in the queue · the buttons open again when one is done' })
   assert.deepEqual(rowLimitState({ used: 3, max: 5, nextAt: now - 1, pending: 0 }, now), { locked: false, text: 'Your row refreshes: 3 of 5' }, 'a past nextAt is no wait')
+})
+
+test('autoPanels: the old panels of the open view, not pending, at most once an hour per panel', () => {
+  const now = 1_800_000_000_000
+  const H = 3_600_000
+  const panel = (age, maxAge, pending = false) => ({ data: [], fetchedAt: age === null ? null : now - age, error: null, maxAge, pending })
+  const x = {
+    requests: panel(5 * H, 900_000),
+    waiting: { plugins: { most: panel(2 * H, H), oldest: panel(10_000, H) }, themes: { most: panel(null, H), oldest: panel(2 * H, H, true) } },
+    top: { plugins: panel(7 * H, 6 * H), themes: panel(5 * H, 6 * H) },
+    pausedUntil: null,
+  }
+  const tried = new Map()
+  assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), ['waiting:plugins:most'])
+  assert.deepEqual(autoPanels('plugins', 'oldest', x, now, tried), [], 'young')
+  assert.deepEqual(autoPanels('themes', 'most', x, now, tried), ['waiting:themes:most'], 'never loaded')
+  assert.deepEqual(autoPanels('themes', 'oldest', x, now, tried), [], 'pending')
+  assert.deepEqual(autoPanels('top', 'most', x, now, tried), ['stats:plugins'])
+  for (const v of ['requests', 'overview', 'core', 'links']) assert.deepEqual(autoPanels(v, 'most', x, now, tried), [], v)
+  tried.set('waiting:plugins:most', now - 10 * 60_000)
+  assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), [], 'tried 10 min ago')
+  tried.set('waiting:plugins:most', now - H - 1)
+  assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), ['waiting:plugins:most'])
+  assert.deepEqual(autoPanels('plugins', 'most', { ...x, pausedUntil: now + 1 }, now, new Map()), [], 'paused')
+  assert.deepEqual(autoPanels('plugins', 'most', null, now, new Map()), [])
 })

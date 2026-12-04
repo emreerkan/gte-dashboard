@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { activePause, hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, autoPanels, hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -80,6 +80,10 @@ export function useDashboard() {
   const localeRef = useRef(ui.locale)
   /** From the server (AUTO_REFRESH); off until the first status answer says otherwise. */
   const autoRefresh = useRef(false)
+  /** A person has interacted with the page (crawlers and untouched tabs never refresh a panel by themselves). */
+  const [interacted, setInteracted] = useState(false)
+  /** Automatic panel refreshes already tried: `locale|source` -> time. */
+  const autoTried = useRef(new Map<string, Map<string, number>>())
   localeRef.current = ui.locale
 
   // Opened without ?locale= but with a stored locale: show it in the URL too.
@@ -182,6 +186,7 @@ export function useDashboard() {
   // Core data (only with AUTO_REFRESH): refresh old data after a person interacts (crawlers never trigger it).
   useEffect(() => {
     const onInteraction = () => {
+      setInteracted(true)
       const t = Date.now()
       if (!autoRefresh.current || document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
       lastView.current = t
@@ -229,6 +234,19 @@ export function useDashboard() {
       return next
     })
   }, [])
+
+  // The open view's old panels refresh by themselves (Plugins, Themes, Top 500), once a person uses the page.
+  useEffect(() => {
+    const key = ui.locale
+    if (!key || !interacted || readOnly || document.hidden || !extras) return
+    let tried = autoTried.current.get(key)
+    if (!tried) autoTried.current.set(key, (tried = new Map()))
+    const t = Date.now() + skew
+    const due = autoPanels(ui.view, ui.order, { ...extras, pausedUntil }, t, tried)
+    if (due.length === 0) return
+    for (const s of due) tried.set(s, t)
+    void Promise.all(due.map((s) => api.refreshPanel(key, s as Source).catch(() => undefined))).then(() => loadExtras())
+  }, [ui.locale, ui.view, ui.order, interacted, readOnly, extras, pausedUntil, skew, loadExtras])
 
   const refreshPanel = useCallback(async (source: Source) => {
     const key = localeRef.current
