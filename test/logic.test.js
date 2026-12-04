@@ -285,7 +285,7 @@ test('autoPanels: the old panels of the open view, not pending, at most once an 
   for (const v of ['requests', 'overview', 'core', 'links']) assert.deepEqual(autoPanels(v, 'most', x, now, tried), [], v)
   tried.set('waiting:plugins:most', now - 10 * 60_000)
   assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), [], 'tried 10 min ago')
-  tried.set('waiting:plugins:most', now - H - 1)
+  tried.set('waiting:plugins:most', now - 16 * 60_000)
   assert.deepEqual(autoPanels('plugins', 'most', x, now, tried), ['waiting:plugins:most'])
   assert.deepEqual(autoPanels('plugins', 'most', { ...x, pausedUntil: now + 1 }, now, new Map()), [], 'paused')
   assert.deepEqual(autoPanels('plugins', 'most', null, now, new Map()), [])

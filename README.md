@@ -92,10 +92,10 @@ does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 The locale panels (requests, plugin and theme queues, top 500) refresh by themselves only
 in one case: when a person who has used the page (a click, a key, a scroll) opens the Plugins,
 Themes or Top 500 view, its panels that are past their "Old" age refresh (the shown order of
-a queue; both top 500 lists), each at most once an hour. Requests and the overview stay manual.
+a queue; both top 500 lists), each at most once every 15 minutes. Requests and the overview stay manual.
 Each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
-refreshes only that panel (not again within 1 hour, `LOCALE_MIN_AGE_MS`). Their sources are the
+refreshes only that panel (not again within 15 minutes, `LOCALE_MIN_AGE_MS`). Their sources are the
 Polyglots RSS feed and translate.wordpress.org locale pages (HTML, no API); they
 share the pause with the project refresh, and at most 120 of these requests per
 host per hour are sent. All presses, from every person and locale, go into one shared

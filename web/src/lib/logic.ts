@@ -246,7 +246,7 @@ type ExtrasLike = {
 const PANEL_MIN_AGE_MS = 120_000
 
 /** The page tries an automatic refresh of one panel at most this often (the server's own limit is the same). */
-export const AUTO_PANEL_EVERY_MS = 3_600_000
+export const AUTO_PANEL_EVERY_MS = 15 * 60_000
 
 /**
  * Panels of the open view to refresh by themselves: Plugins and Themes (the shown order), Top 500

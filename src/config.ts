@@ -35,7 +35,7 @@ export const ROW_MIN_AGE_MS = 15 * 60_000
 /** Global ceiling towards translate.wordpress.org: at most this many requests in 5 min. */
 export const CEILING = { count: 25, windowMs: 5 * 60_000 }
 /** Locale panels: a button does nothing for a panel younger than this. */
-export const LOCALE_MIN_AGE_MS = 3_600_000
+export const LOCALE_MIN_AGE_MS = 15 * 60_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
