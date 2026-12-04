@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { parseCards, parseRequestsFeed, parseStats, parseSubProjects } from '../src/wporg-pages.ts'
+import { parseCards, parseRequestsFeed, parsePageCount, parseStats, parseSubProjects } from '../src/wporg-pages.ts'
 
 const fx = (f: string) => readFileSync(`test/fixtures/${f}`, 'utf8')
 
@@ -58,4 +58,9 @@ test('parseSubProjects: the 4 sub-projects of a plugin on its locale page', () =
 test('parseSubProjects: a page without the sub-project table is a changed source', () => {
   assert.throws(() => parseSubProjects('<!doctype html><html><body><p>x</p></body></html>'), /source changed/)
   assert.throws(() => parseSubProjects('<table class="gp-table locale-sub-projects"><tbody><tr><td class="set-name">x</td></tr></tbody></table>'), /source changed/)
+})
+
+test('parsePageCount: the last page number of a paged queue; 1 without paging', () => {
+  assert.equal(parsePageCount(fx('paging-hi.html')), 48)
+  assert.equal(parsePageCount(fx('cards-plugins-tr.html')), 1)
 })

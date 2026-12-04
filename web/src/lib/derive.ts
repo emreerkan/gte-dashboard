@@ -15,10 +15,21 @@ export function derive(status: Status | null, extras: Extras | null, branches: '
     shown,
     tabs: countTabs(rows),
     requests: reqs ? { open: reqs.length, noReply: reqs.filter((r) => r.comments === 0).length } : null,
-    plugins: extras?.waiting.plugins[order].data?.length ?? null,
-    themes: extras?.waiting.themes[order].data?.length ?? null,
+    plugins: listCount(extras?.waiting.plugins[order].data?.length ?? null, extras?.waiting.plugins[order].pages ?? null),
+    themes: listCount(extras?.waiting.themes[order].data?.length ?? null, extras?.waiting.themes[order].pages ?? null),
   }
 }
 
-/** The queue pages list the first page only (10 to 11 items): show "10+" there. */
-export const listCount = (n: number | null) => (n === null ? null : n >= 10 ? '10+' : String(n))
+const PAGE_SIZE = 24
+const LIST_CAP = 100
+/**
+ * A queue's size from its first page (24 projects) and page count: exact on one page, else at
+ * least the full pages before the last one, up to "100+". Unknown page count: a full page may have more.
+ */
+export function listCount(n: number | null, pages: number | null): string | null {
+  if (n === null) return null
+  if (pages === null) return n >= PAGE_SIZE ? `${n}+` : String(n)
+  if (pages <= 1) return String(n)
+  const least = (pages - 1) * n
+  return least >= LIST_CAP ? `${LIST_CAP}+` : `${least}+`
+}

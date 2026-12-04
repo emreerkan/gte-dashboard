@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { derive } from '../web/src/lib/derive.ts'
+import { derive, listCount } from '../web/src/lib/derive.ts'
 import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
@@ -307,4 +307,17 @@ test('autoPanels: with the server min age, a panel refreshes once it is older th
   assert.deepEqual(autoPanels('plugins', 'oldest', x, now, new Map()), [])
   assert.deepEqual(autoPanels('top', 'most', x, now, new Map()), ['stats:plugins'])
   assert.deepEqual(autoPanels('requests', 'most', x, now, new Map()), [], 'a locale without a requests panel')
+})
+
+test('listCount: exact on one page, a lower bound when paged, at most 100+', () => {
+  assert.equal(listCount(null, null), null)
+  assert.equal(listCount(7, 1), '7')
+  assert.equal(listCount(24, 1), '24')
+  assert.equal(listCount(24, 2), '24+')
+  assert.equal(listCount(24, 4), '72+')
+  assert.equal(listCount(24, 5), '96+')
+  assert.equal(listCount(24, 6), '100+')
+  assert.equal(listCount(24, 48), '100+')
+  assert.equal(listCount(24, null), '24+', 'saved before page counts: a full page may have more')
+  assert.equal(listCount(20, null), '20')
 })

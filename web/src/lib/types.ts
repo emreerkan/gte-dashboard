@@ -29,7 +29,7 @@ export type Order = 'most' | 'oldest'
 
 export type Extras = {
   requests: Panel<Request[]> | null
-  waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
+  waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages?: number | null }>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
   /** The server serves saved data only (READ_ONLY=1): no refresh is possible. */

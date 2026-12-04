@@ -10,7 +10,7 @@ import {
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
-import { derive, listCount } from '@/lib/derive'
+import { derive } from '@/lib/derive'
 import { CORE_MAX_AGE_MS, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
@@ -27,8 +27,8 @@ export function AppSidebar({ d }: { d: Dashboard }) {
     { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
     { view: 'core', label: 'Projects', icon: <Gauge />, badge: status ? String(x.tabs.work) : null, alert: x.tabs.work > 0 },
     { view: 'requests', label: 'Requests', icon: <Inbox />, badge: x.requests ? String(x.requests.open) : null, alert: (x.requests?.noReply ?? 0) > 0 },
-    { view: 'plugins', label: 'Plugins', icon: <Plug />, badge: listCount(x.plugins) },
-    { view: 'themes', label: 'Themes', icon: <Palette />, badge: listCount(x.themes) },
+    { view: 'plugins', label: 'Plugins', icon: <Plug />, badge: x.plugins },
+    { view: 'themes', label: 'Themes', icon: <Palette />, badge: x.themes },
     { view: 'top', label: 'Top 500', icon: <Trophy /> },
     { view: 'links', label: 'Links & tools', icon: <BookOpen /> },
   ]

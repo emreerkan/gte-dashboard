@@ -4,7 +4,7 @@ import { mustPause, type Gate } from './gate.ts'
 import { links, parseAnswer, splitLocaleKey, type SetStats } from './sets.ts'
 import type { createJsonMap } from './store.ts'
 import type { LocaleInfo } from './view.ts'
-import { parseCards, parseRequestsFeed, parseStats, parseSubProjects, type Card, type ProjectType, type Request, type StatRow, type SubProjectRow } from './wporg-pages.ts'
+import { parseCards, parsePageCount, parseRequestsFeed, parseStats, parseSubProjects, type Card, type ProjectType, type Request, type StatRow, type SubProjectRow } from './wporg-pages.ts'
 
 /**
  * Per-locale information beside the core table: open Polyglots requests, plugin and
@@ -54,7 +54,8 @@ export type RequestView = Request & { counts: RequestCounts[] }
 export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; change: { since: string; at90: number } | null }
 export type ExtrasView = {
   requests: Panel<RequestView[]> | null
-  waiting: Record<ProjectType, Record<Order, Panel<Card[]>>>
+  /** `pages`: the queue's page count (24 projects per page); null until loaded. */
+  waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages: number | null }>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
   /** A refresh button does nothing for data younger than this. */
@@ -361,7 +362,12 @@ export function createExtras(o: ExtrasOptions) {
       if (kind === 'waiting' && order && order in ORDERS) {
         const id = `waiting:${key}:${type}:${order}`
         if (!old(id, minAge)) return 'fresh'
-        return tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parseCards)) ? 'queued' : 'busy'
+        const parse = (html: string) => {
+          const cards = parseCards(html)
+          saveOk(`pages:${id}`, parsePageCount(html))
+          return cards
+        }
+        return tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parse)) ? 'queued' : 'busy'
       }
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
@@ -409,7 +415,7 @@ export function createExtras(o: ExtrasOptions) {
       }
       const waitingPanel = (type: ProjectType, order: Order) => {
         const id = `waiting:${key}:${type}:${order}`
-        return panel<Card[]>(id, EXTRAS_MAX_AGE.waiting, tr.has(id))
+        return { ...panel<Card[]>(id, EXTRAS_MAX_AGE.waiting, tr.has(id)), pages: (entry(`pages:${id}`)?.data as number | undefined) ?? null }
       }
       const waiting = (type: ProjectType) => ({ most: waitingPanel(type, 'most'), oldest: waitingPanel(type, 'oldest') })
       const reqId = `requests:${info.wpLocale}`

@@ -143,3 +143,11 @@ export function parseSubProjects(html: string): SubProjectRow[] {
   if (rows.length === 0) throw changed()
   return rows
 }
+
+/** A locale queue lists 24 projects per page: the last page number of its paging, 1 without paging. */
+export function parsePageCount(html: string): number {
+  const paging = /<div class="paging">([\s\S]*?)<\/div>/.exec(html)
+  if (!paging) return 1
+  const pages = [...paging[1].matchAll(/[?&](?:#38;|amp;)?page=(\d+)/g)].map((m) => Number(m[1]))
+  return Math.max(1, ...pages)
+}

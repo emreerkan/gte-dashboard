@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { LocalePicker } from '@/components/locale-picker'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
-import { derive, listCount } from '@/lib/derive'
+import { derive } from '@/lib/derive'
 import { CORE_MAX_AGE_MS, coreOldest, formatAge } from '@/lib/logic'
 import type { Panel } from '@/lib/types'
 
@@ -34,9 +34,9 @@ export function OverviewView({ d }: { d: Dashboard }) {
         foot={coreFoot} alert={x.tabs.work > 0} />
       <Summary d={d} view="requests" title="Open requests" value={x.requests ? String(x.requests.open) : '–'} unit="open"
         detail={x.requests ? `${x.requests.noReply} without a reply` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
-      <Summary d={d} view="plugins" title="Plugins" value={listCount(x.plugins) ?? '–'} unit="with waiting or fuzzy strings"
+      <Summary d={d} view="plugins" title="Plugins" value={x.plugins ?? '–'} unit="with waiting or fuzzy strings"
         detail={x.plugins === null ? 'Press Load on the Plugins page' : `${ui.order === 'most' ? 'Most' : 'Oldest'} first list`} foot={age(extras?.waiting.plugins[ui.order])} />
-      <Summary d={d} view="themes" title="Themes" value={listCount(x.themes) ?? '–'} unit="with waiting or fuzzy strings"
+      <Summary d={d} view="themes" title="Themes" value={x.themes ?? '–'} unit="with waiting or fuzzy strings"
         detail={x.themes === null ? 'Press Load on the Themes page' : `${ui.order === 'most' ? 'Most' : 'Oldest'} first list`} foot={age(extras?.waiting.themes[ui.order])} />
       <Summary d={d} view="top" title="Top 500 plugins" value={top?.plugins.data ? String(top.plugins.data.at90) : '–'} unit="at 90 % or more"
         detail={top?.plugins.data ? `${top.plugins.data.near.length} close to 90 % · ${top.plugins.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'} foot={age(top?.plugins)} />

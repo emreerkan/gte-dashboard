@@ -301,3 +301,11 @@ test('requestCounts page: a changed locale page is an error on that plugin, the 
   assert.ok(h.x.view('tr')!.requests!.data!.every((r) => r.counts.length === 0 || r.projects[0]?.type === 'themes'))
   assert.ok(h.urls.filter((u) => /\/locale\/[^?]*\/wp-plugins\/[^/?]+\/$/.test(u)).length > 1, 'every plugin is tried')
 })
+
+test('a queue panel carries its page count', async () => {
+  const h = setup((url) => (url.includes('wp-plugins/?filter') ? ok(fx('cards-plugins-tr.html') + fx('paging-hi.html')) : defaultRespond(url)))
+  assert.equal(h.x.view('tr')!.waiting.plugins.most.pages, null)
+  h.x.refresh('tr', 'waiting:plugins:most')
+  await h.x.idle()
+  assert.equal(h.x.view('tr')!.waiting.plugins.most.pages, 48)
+})
