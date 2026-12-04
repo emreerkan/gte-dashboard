@@ -191,6 +191,20 @@ export function coreLock(rows: { path: string; fetchedAt: number | null }[], min
   return { locked: true, until: oldest + minAgeMs }
 }
 
+export type RowLimit = { used: number; max: number; nextAt: number | null; pending: number }
+
+/** Row refresh buttons of this IP: closed while a wait runs, after the last press of a series, or with `max` in the queue. */
+export function rowLimitState(l: RowLimit | null | undefined, now: number): { locked: boolean; text: string | null } {
+  if (!l) return { locked: false, text: null }
+  const left = l.nextAt !== null && l.nextAt > now ? l.nextAt - now : 0
+  const secs = Math.ceil(left / 1000)
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  if (l.pending >= l.max) return { locked: true, text: `${l.pending} of your requests are in the queue · the buttons open again when one is done` }
+  if (l.used >= l.max) return { locked: left > 0, text: left > 0 ? `You used ${l.used} of ${l.max} row refreshes · the buttons open again in ${clock}` : null }
+  if (l.used === 0) return { locked: false, text: null }
+  return { locked: left > 0, text: `Your row refreshes: ${l.used} of ${l.max}${left > 0 ? ` · next in ${clock}` : ''}` }
+}
+
 /** Oldest fetch time in the default view; old release branches refresh only once a day. */
 export function coreOldest(rows: { path: string; fetchedAt: number | null }[]): number | null {
   const t = applyBranchFilter(rows, 'latest', latestBranches(rows.map((r) => r.path)))

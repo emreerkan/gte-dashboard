@@ -82,7 +82,7 @@ test('refresh endpoints', async () => {
   const b = await req('POST', '/gte-dashboard/api/refresh?path=wp%2Fdev')
   assert.equal(a.status, 202)
   assert.equal(b.status, 202)
-  assert.deepEqual(JSON.parse(b.body), { queued: true })
+  assert.deepEqual(JSON.parse(b.body), { queued: true, rowLimit: null })
   assert.deepEqual(calls, ['all', 'one:wp/dev'])
   assert.equal((await req('GET', '/gte-dashboard/api/refresh')).status, 404)
 })
@@ -269,6 +269,47 @@ test('readOnly as a function: an automatic stop refuses refreshes from that mome
     assert.equal(st2.readOnly, true)
     assert.equal(st2.stoppedAt, 1_800_000_000_000)
     assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/extras?locale=it', p)).body).stoppedAt, 1_800_000_000_000)
+  } finally {
+    s.close()
+  }
+})
+
+test('row refresh: limited per client IP (cf-connecting-ip from the local proxy); status shows the limit of the IP', async () => {
+  const { createRowLimiter } = await import('../src/limiter.ts')
+  let t = 1_800_000_000_000
+  const rowLimiter = createRowLimiter({ now: () => t, pending: () => [] })
+  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, rowLimiter, now: () => t })
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
+  const p = (s.address() as AddressInfo).port
+  const post = (ip: string) => new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method: 'POST', path: '/gte-dashboard/api/refresh?path=wp/dev', headers: { 'cf-connecting-ip': ip } }, (res) => {
+      let body = ''
+      res.on('data', (c) => (body += c))
+      res.on('end', () => resolve({ status: res.statusCode!, body }))
+    })
+    r.on('error', reject)
+    r.end()
+  })
+  const status = (ip: string) => new Promise<any>((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: p, path: '/gte-dashboard/api/status?locale=it', headers: { 'cf-connecting-ip': ip } }, (res) => {
+      let body = ''
+      res.on('data', (c) => (body += c))
+      res.on('end', () => resolve(JSON.parse(body)))
+    }).on('error', reject)
+  })
+  try {
+    calls.length = 0
+    const a = await post('203.0.113.7')
+    assert.equal(a.status, 202)
+    assert.equal(JSON.parse(a.body).queued, true)
+    const b = await post('203.0.113.7')
+    assert.equal(b.status, 429, 'the second press of the IP waits 10 s')
+    assert.equal(JSON.parse(b.body).rowLimit.nextAt, t + 10_000)
+    assert.equal((await post('198.51.100.9')).status, 202, 'another IP is separate')
+    assert.deepEqual(calls, ['one:wp/dev', 'one:wp/dev'])
+    assert.deepEqual((await status('203.0.113.7')).rowLimit, { used: 1, max: 5, nextAt: t + 10_000, pending: 0 })
+    t += 10_000
+    assert.equal((await post('203.0.113.7')).status, 202)
   } finally {
     s.close()
   }

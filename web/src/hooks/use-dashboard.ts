@@ -251,6 +251,8 @@ export function useDashboard() {
 
   const refreshProject = useCallback(async (path: string) => {
     await api.refreshProject(path)
+    // The answer changes this IP's row limit: show it at once, then the queue a bit later.
+    void loadStatus()
     statusTimer.current = window.setTimeout(loadStatus, 4000)
   }, [loadStatus])
 

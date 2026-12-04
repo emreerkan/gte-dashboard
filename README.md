@@ -33,8 +33,12 @@ data refreshes when a person presses **Refresh core data**: the server refreshes
 default view (no release branch, or one of the latest three) if it is older than 6 hours
 (the core lock, `CORE_MIN_AGE_MS`), and the old release branches if they are older than 24
 hours (their originals do not change and their translations rarely do). A per-row button
-refreshes one project if it is older than 6 hours. While the lock holds, the page disables
-the buttons and shows when they open again. The default view goes first. The server refreshes in the background
+refreshes one project if it is older than 15 minutes (`ROW_MIN_AGE_MS`; it ignores the core
+lock). Row presses are limited per client IP (`cf-connecting-ip` from the local proxy): the
+waits between presses are 0, 10, 20, 30 and 40 s; after the fifth press the row buttons close
+for 50 s (a countdown shows it), and at most 5 projects of one IP wait or run in the queue. While
+the core lock holds, the page disables Refresh core data and shows when it opens again. All
+requests to translate.wordpress.org together stay under 25 in any 5 minutes (`CEILING`). The default view goes first. The server refreshes in the background
 through one serial queue: one request at a time, at least 10 s apart (`GAP_MS`), with a
 cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
 data for everyone. The page shows the progress and an estimate of the time left, and marks

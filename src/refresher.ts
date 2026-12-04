@@ -17,6 +17,8 @@ export type RefresherOptions = {
   gapMs?: number
   /** No button refreshes a project younger than this (the core lock). Default MIN_AGE_MS. */
   minAgeMs?: number
+  /** The row button's own minimum age (it ignores the core lock). Default minAgeMs. */
+  rowMinAgeMs?: number
 }
 
 export type Progress = { done: number; total: number; current: string | null; queue: string[]; etaMs: number }
@@ -38,6 +40,7 @@ export function createRefresher(o: RefresherOptions) {
   let run: { started: number; done: number; lastDoneAt: number } | null = null
   const gapMs = o.gapMs ?? 10_000
   const minAge = o.minAgeMs ?? MIN_AGE_MS
+  const rowMinAge = o.rowMinAgeMs ?? minAge
   const gate = o.gate ?? createGate({ name: 'refresh', now, log })
   const paused = gate.paused
   /** Last attempt, successful or not: a failing project waits like a fresh one. */
@@ -149,6 +152,8 @@ export function createRefresher(o: RefresherOptions) {
   return {
     /** No button refreshes a project younger than this. */
     minAgeMs: minAge,
+    /** The row button does nothing for a project younger than this. */
+    rowMinAgeMs: rowMinAge,
     /** A person used the page: refresh projects older than MAX_AGE (old branches: OLD_BRANCH_MAX_AGE), through the edge cache. */
     onPageView(): void {
       enqueueStale(Math.max(MAX_AGE_MS, minAge), Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), false)
@@ -161,9 +166,9 @@ export function createRefresher(o: RefresherOptions) {
     refreshEverything(): void {
       enqueueStale(minAge, minAge, true)
     },
-    /** Row refresh button: put one project at the front if older than minAgeMs. */
+    /** Row refresh button: put one project at the front if older than rowMinAgeMs. */
     refreshOne(path: string): boolean {
-      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, minAge)) return false
+      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, rowMinAge)) return false
       if (path === current) return true
       bust.add(path)
       const i = queue.indexOf(path)

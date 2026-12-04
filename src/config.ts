@@ -30,6 +30,10 @@ export const OLD_BRANCH_MAX_AGE_MS = 86_400_000
 export const MIN_AGE_MS = 120_000
 /** Core lock: no button refreshes core data younger than this (owner, 2026-12-04). */
 export const CORE_MIN_AGE_MS = 6 * 3_600_000
+/** Row refresh button: its own minimum age per project, for every person (it ignores the core lock). */
+export const ROW_MIN_AGE_MS = 15 * 60_000
+/** Global ceiling towards translate.wordpress.org: at most this many requests in 5 min. */
+export const CEILING = { count: 25, windowMs: 5 * 60_000 }
 /** Locale panels: a button does nothing for a panel younger than this. */
 export const LOCALE_MIN_AGE_MS = 3_600_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Extras, Source } from './extras.ts'
 import type { Project } from './projects.ts'
+import type { RowLimiter } from './limiter.ts'
 import type { Refresher } from './refresher.ts'
 import type { Store } from './store.ts'
 import { buildStatus, listLocales } from './view.ts'
@@ -23,6 +24,8 @@ export type ServerDeps = {
   readOnly?: boolean
   /** When the automatic stop (repeated blocks) switched refresh off; null: not stopped. */
   stoppedAt?: () => number | null
+  /** Row refresh buttons per client IP; without it, row presses are not limited. */
+  rowLimiter?: RowLimiter
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -45,6 +48,20 @@ const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 's
 /** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, de/formal. */
 const SOURCE_RE = /^(all|requests|waiting:(plugins|themes):(most|oldest)|stats:(plugins|themes))$/
 const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
+
+/**
+ * The client IP. Behind the local proxy (LiteSpeed behind Cloudflare) the socket address is
+ * the loopback, and the proxy passes Cloudflare's `cf-connecting-ip`; else the socket address.
+ */
+export function clientIp(req: http.IncomingMessage): string {
+  const sock = req.socket.remoteAddress ?? ''
+  const local = sock === '127.0.0.1' || sock === '::1' || sock === '::ffff:127.0.0.1'
+  const h = (name: string) => {
+    const v = req.headers[name]
+    return (Array.isArray(v) ? v[0] : v)?.split(',')[0].trim() || null
+  }
+  return (local && (h('cf-connecting-ip') ?? h('x-forwarded-for'))) || sock
+}
 
 function send(res: http.ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
   res.writeHead(status, { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers })
@@ -116,7 +133,7 @@ export function createServer(d: ServerDeps): http.Server {
       const key = url.searchParams.get('locale') ?? ''
       if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
       const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
-      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: readOnly(), stoppedAt: stoppedAt(), minAgeMs: d.refresher.minAgeMs ?? null }) : json(res, 404, { error: 'unknown locale' })
+      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: readOnly(), stoppedAt: stoppedAt(), minAgeMs: d.refresher.minAgeMs ?? null, rowMinAgeMs: d.refresher.rowMinAgeMs ?? null, rowLimit: d.rowLimiter?.state(clientIp(req)) ?? null }) : json(res, 404, { error: 'unknown locale' })
     }
     // The page sends this only after a person interacts with it, so bots that only load the
     // page (or poll /api/status) never cause upstream requests.
@@ -149,7 +166,11 @@ export function createServer(d: ServerDeps): http.Server {
         return json(res, 202, { queued: true })
       }
       if (!d.projects().some((x) => x.path === p)) return json(res, 404, { error: 'unknown project' })
-      return json(res, 202, { queued: d.refresher.refreshOne(p) })
+      const ip = clientIp(req)
+      if (d.rowLimiter && !d.rowLimiter.allowed(ip)) return json(res, 429, { error: 'wait', rowLimit: d.rowLimiter.state(ip) })
+      const queued = d.refresher.refreshOne(p)
+      if (queued) d.rowLimiter?.press(ip, p)
+      return json(res, 202, { queued, rowLimit: d.rowLimiter?.state(ip) ?? null })
     }
     const f = read ? files.get(path === '/' ? '/index.html' : path) : undefined
     if (f) {

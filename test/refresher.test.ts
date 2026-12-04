@@ -329,3 +329,18 @@ test('minAgeMs (core lock): no button refreshes core data younger than it', asyn
   assert.equal(urls.length, 1)
   assert.match(urls[0], /wp\/dev/)
 })
+
+test('rowMinAgeMs: the row button ignores the core lock but keeps its own minimum age', async () => {
+  let t = T0
+  const urls: string[] = []
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-ref-')), 'store.json'))
+  const r = createRefresher({ get: async (u) => { urls.push(u); return { ok: true, status: 200, body: answer } }, store, projects: () => [{ path: 'a', label: 'a' }, { path: 'b', label: 'b' }], now: () => t, log: () => {}, minAgeMs: 6 * 60 * MIN, rowMinAgeMs: 15 * MIN })
+  store.saveOk('a', [], T0 - 14 * MIN)
+  store.saveOk('b', [], T0 - 16 * MIN)
+  assert.equal(r.refreshOne('a'), false, '14 min old')
+  assert.equal(r.refreshOne('b'), true, '16 min old: under the core lock, but a row press may')
+  r.refreshAll()
+  await r.idle()
+  assert.equal(urls.length, 1)
+  assert.equal(r.rowMinAgeMs, 15 * MIN)
+})

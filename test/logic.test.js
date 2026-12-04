@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, coreLock, durationText, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -253,4 +253,15 @@ test('coreLock: the Refresh core data button opens when a default-view project i
   assert.deepEqual(coreLock(rows([['wp/dev', 2 * H], ['wp/6.9.x', 7 * H]]), 6 * H, now), { locked: false, until: null })
   assert.deepEqual(coreLock(rows([['wp/dev', null]]), 6 * H, now), { locked: false, until: null }, 'no data yet')
   assert.deepEqual(coreLock(rows([['wp/dev', 2 * H]]), null, now), { locked: false, until: null }, 'an old server without minAgeMs')
+})
+
+test('rowLimitState: row buttons per IP, with a countdown', () => {
+  const now = 1_800_000_000_000
+  assert.deepEqual(rowLimitState(null, now), { locked: false, text: null })
+  assert.deepEqual(rowLimitState({ used: 0, max: 5, nextAt: null, pending: 0 }, now), { locked: false, text: null })
+  assert.deepEqual(rowLimitState({ used: 2, max: 5, nextAt: now + 18_000, pending: 2 }, now), { locked: true, text: 'Your row refreshes: 2 of 5 · next in 0:18' })
+  assert.deepEqual(rowLimitState({ used: 2, max: 5, nextAt: null, pending: 1 }, now), { locked: false, text: 'Your row refreshes: 2 of 5' })
+  assert.deepEqual(rowLimitState({ used: 5, max: 5, nextAt: now + 42_000, pending: 3 }, now), { locked: true, text: 'You used 5 of 5 row refreshes · the buttons open again in 0:42' })
+  assert.deepEqual(rowLimitState({ used: 0, max: 5, nextAt: null, pending: 5 }, now), { locked: true, text: '5 of your requests are in the queue · the buttons open again when one is done' })
+  assert.deepEqual(rowLimitState({ used: 3, max: 5, nextAt: now - 1, pending: 0 }, now), { locked: false, text: 'Your row refreshes: 3 of 5' }, 'a past nextAt is no wait')
 })

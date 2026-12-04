@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { createClient } from './client.ts'
 import { createExtras, type ExtrasEntry } from './extras.ts'
 import { createGate, type GateState } from './gate.ts'
-import { CORE_MIN_AGE_MS, LOCALE_MIN_AGE_MS, env } from './config.ts'
+import { CEILING, CORE_MIN_AGE_MS, LOCALE_MIN_AGE_MS, ROW_MIN_AGE_MS, env } from './config.ts'
+import { createRowLimiter } from './limiter.ts'
 import { ACTIVE_WINDOW_MS, RUN_LIMIT_MS, activeLocales, createNightly, runNight } from './nightly.ts'
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
@@ -27,7 +28,7 @@ const blocked = (): Promise<Response> => Promise.reject(new Error('read-only mod
 const stop = createStop({ file: join(cfg.dataDir, 'stop.json') })
 const readOnly = () => cfg.readOnly || stop.stoppedAt() !== null
 const guarded: typeof fetch = (input, init) => (readOnly() ? blocked() : globalThis.fetch(input, init))
-function host(name: string, gapMs?: number) {
+function host(name: string, gapMs?: number, ceiling?: { count: number; windowMs: number }) {
   const key = `gate:${name}`
   const gate = createGate({
     name,
@@ -38,13 +39,14 @@ function host(name: string, gapMs?: number) {
       if (urgent) void state.flush()
     },
   })
-  const client = createClient({ fetch: guarded }, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at) })
+  const client = createClient({ fetch: guarded }, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at), ceiling })
   return { get: client.get, gate }
 }
 // One gate per host: a 429 on translate.wordpress.org stops the project refresh and the extras.
-const translate = host('translate.wordpress.org', cfg.gapMs)
+const translate = host('translate.wordpress.org', cfg.gapMs, CEILING)
 const make = host('make.wordpress.org')
-const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs, minAgeMs: CORE_MIN_AGE_MS })
+const refresher = createRefresher({ get: translate.get, gate: translate.gate, store, projects: () => projects, gapMs: cfg.gapMs, minAgeMs: CORE_MIN_AGE_MS, rowMinAgeMs: ROW_MIN_AGE_MS })
+const rowLimiter = createRowLimiter({ pending: () => refresher.pending().paths })
 // A read-only start drops the saved run and the night run time, so switching read-only off
 // later sends no burst of requests (see settleStartup).
 const saved = settleStartup({ get: (k) => state.data.get(k), set: (k, v) => state.set(k, v) }, readOnly())
@@ -100,12 +102,12 @@ if (!existsSync(join(publicDir, 'index.html'))) {
   console.error(`gte-dashboard: ${publicDir}/index.html is missing; run \`npm run build\` first`)
   process.exit(1)
 }
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, onActivity, publicUrl: cfg.publicUrl })
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, rowLimiter, onActivity, publicUrl: cfg.publicUrl })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
   console.log(
-    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
+    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${CEILING.count} requests in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
       `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +

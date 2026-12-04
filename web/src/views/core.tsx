@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
-import { durationText, filterRows, formatAge, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
+import { durationText, filterRows, formatAge, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
 import type { Row } from '@/lib/types'
 
 /** Older servers do not send their core lock. */
@@ -31,6 +31,19 @@ export function CoreView({ d }: { d: Dashboard }) {
   const { ui, status } = d
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'work', dir: 'desc' })
   const [editing, setEditing] = useState(false)
+  // Re-render every second while this IP waits, so the countdown runs and the buttons open on time.
+  const waitUntil = status?.rowLimit?.nextAt ?? null
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (waitUntil === null) return
+    const id = window.setInterval(() => {
+      tick((n) => n + 1)
+      if (d.now() >= waitUntil) window.clearInterval(id)
+    }, 1000)
+    return () => window.clearInterval(id)
+    // d.now() only adds the server clock offset; a new dashboard object each render must not restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitUntil])
   if (!status) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
   const x = derive(status, null, ui.branches, ui.order, d.hidden)
   // While editing the list, hidden projects stay in the table (dimmed) so they can be shown again.
@@ -39,15 +52,18 @@ export function CoreView({ d }: { d: Dashboard }) {
   const unknown = unknownNote(x.rows)
   const now = d.now()
   const paused = Boolean(d.pausedUntil)
+  const limit = rowLimitState(status.rowLimit, now)
+  const rowMinAge = status.rowMinAgeMs ?? status.minAgeMs ?? MIN_AGE_MS
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'label' ? 'asc' : 'desc' }))
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Projects</CardTitle>
-        <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API{d.readOnly ? '; read-only for now, so this is the last saved data.' : '; refresh with Refresh core data in the sidebar or the button on a row.'}</CardDescription>
+        <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API{d.readOnly ? '; read-only for now, so this is the last saved data.' : '; refresh with Refresh core data in the sidebar, or the button on a row for a project older than 15 minutes (5 row refreshes per person, then a short wait).'}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {!d.readOnly && limit.text && <p className={limit.locked ? 'text-sm text-amber-700 dark:text-amber-400' : 'text-sm text-muted-foreground'} role="status" aria-live="polite">{limit.text}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs value={ui.tab} onValueChange={(v) => d.update({ tab: v as Tab })}>
             <TabsList>
@@ -96,7 +112,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             </TableHeader>
             <TableBody>
               {rows.map((r) => (
-                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={d.status?.minAgeMs ?? MIN_AGE_MS} onRefresh={() => d.refreshProject(r.path)}
+                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={rowMinAge} limited={limit.locked ? limit.text : null} onRefresh={() => d.refreshProject(r.path)}
                   edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} />
               ))}
             </TableBody>
@@ -112,7 +128,7 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, readOnly, minAgeMs, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
+function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; limited: string | null; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= minAgeMs
   return (
     <TableRow className={edit?.hidden ? 'opacity-50' : undefined}>
@@ -155,7 +171,7 @@ function CoreRow({ r, now, paused, readOnly, minAgeMs, onRefresh, edit }: { r: R
         )}
       </TableCell>
       <TableCell className="w-10">
-        {!readOnly && <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={recent ? `Refreshed less than ${durationText(minAgeMs)} ago; next refresh at ${new Date(r.fetchedAt! + minAgeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Refresh this project now'} disabled={paused || recent || r.refresh === 'current'} onClick={onRefresh}>
+        {!readOnly && <Button size="icon-sm" variant="ghost" aria-label={`Refresh ${r.label}`} title={limited ?? (recent ? `Refreshed less than ${durationText(minAgeMs)} ago; next refresh at ${new Date(r.fetchedAt! + minAgeMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Refresh this project now')} disabled={paused || recent || limited !== null || r.refresh === 'current'} onClick={onRefresh}>
           <RefreshCw aria-hidden="true" />
         </Button>}
       </TableCell>

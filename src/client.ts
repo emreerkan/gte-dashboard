@@ -39,6 +39,8 @@ export type ClientOptions = {
   userAgent?: string
   /** Gets one line with the recent traffic after a 429. */
   log?: (m: string) => void
+  /** At most `count` requests start in any `windowMs` (all callers of this client together). */
+  ceiling?: { count: number; windowMs: number }
 }
 
 const MIN = 60_000
@@ -68,6 +70,17 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
     const part = (win: number) => `${plural(count('page', win), 'page', 'pages')}, ${plural(count('api', win), 'API call', 'API calls')}`
     return `${name}: 429 on ${kind === 'page' ? 'a page' : 'an API call'}; sent in the last 5 min: ${part(5 * MIN)}; last 15 min: ${part(15 * MIN)}; last 60 min: ${part(60 * MIN)}`
   }
+  /** Start times inside the ceiling window. */
+  let starts: number[] = []
+  async function room(): Promise<void> {
+    const c = opts.ceiling
+    if (!c) return
+    for (;;) {
+      starts = starts.filter((s) => s > now() - c.windowMs)
+      if (starts.length < c.count) return
+      await sleep(starts[0] + c.windowMs - now())
+    }
+  }
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()
 
@@ -81,6 +94,8 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       }
       const wait = lastEnd + gapMs - now()
       if (wait > 0) await sleep(wait)
+      await room()
+      starts.push(now())
       let retryAfter: number | undefined
       sent.push({ at: now(), kind: kindOf(url) })
       try {

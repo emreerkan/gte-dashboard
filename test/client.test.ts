@@ -153,3 +153,13 @@ test('a 429 logs the traffic before it: pages and API calls in the last 5, 15 an
   assert.equal(!r.ok && r.error, 'HTTP 429 (no Retry-After)', 'the row error stays short')
   assert.deepEqual(lines, ['translate.wordpress.org: 429 on a page; sent in the last 5 min: 2 pages, 1 API call; last 15 min: 2 pages, 2 API calls; last 60 min: 2 pages, 2 API calls'])
 })
+
+test('ceiling: at most N requests in the window; the next one waits for room', async () => {
+  let t = 0
+  const starts: number[] = []
+  const fetch = (async () => { starts.push(t); return new Response('{}', { status: 200 }) }) as unknown as typeof globalThis.fetch
+  const client = createClient({ fetch, sleep: async (ms) => { t += ms }, now: () => t }, { gapMs: 10_000, ceiling: { count: 3, windowMs: 60_000 } })
+  for (let i = 0; i < 4; i++) await client.get('https://example.test/api/x/')
+  assert.deepEqual(starts.slice(0, 3), [0, 10_000, 20_000])
+  assert.equal(starts[3], 60_000, 'the 4th waits until the 1st leaves the window')
+})
