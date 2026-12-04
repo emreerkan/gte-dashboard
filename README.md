@@ -131,6 +131,7 @@ Environment:
 | `PUBLIC_URL` | unset | the page's public address (`https://example.org/gte-dashboard`); the share preview (`og:image`) needs it; also the contact in the User-Agent |
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) `stop.json` (block times; the automatic stop) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
+| `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` | unset | both set: when the automatic stop trips, a Slack bot posts a notice to the channel (ID or name; the bot needs `chat:write` and must be in the channel). Put the token in a root-only `EnvironmentFile`, not in a unit file |
 | `GAP_MS` | `10000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 
 ## Projects

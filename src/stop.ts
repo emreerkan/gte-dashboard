@@ -13,7 +13,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
  * block in 24 h switches the instance to read-only behavior. The stop is written to `file`
  * at once and survives restarts. To clear it: stop the service, delete the file, start it.
  */
-export function createStop(o: { file: string; now?: () => number; log?: (m: string) => void }) {
+export function createStop(o: { file: string; now?: () => number; log?: (m: string) => void; onStop?: (host: string, at: number) => void }) {
   const now = o.now ?? Date.now
   const log = o.log ?? console.log
   let s: StopFile = { blocks: [], stoppedAt: null }
@@ -37,6 +37,9 @@ export function createStop(o: { file: string; now?: () => number; log?: (m: stri
       if (s.stoppedAt === null && s.blocks.length >= BLOCK_LIMIT) {
         s.stoppedAt = t
         log(`stop: ${host}: block ${s.blocks.length} in 24 h; every refresh is stopped until ${o.file} is deleted and the service restarts`)
+        write()
+        o.onStop?.(host, t)
+        return
       }
       write()
     },

@@ -12,6 +12,7 @@ import { createRefresher } from './refresher.ts'
 import { createServer } from './server.ts'
 import { settleStartup } from './startup.ts'
 import { createStop } from './stop.ts'
+import { createSlackNotifier, slackFromEnv } from './notify.ts'
 import { createJsonMap, createStore } from './store.ts'
 import { listLocales } from './view.ts'
 
@@ -25,7 +26,19 @@ const state = createJsonMap<unknown>(join(cfg.dataDir, 'state.json'), 'state')
 // this far fails here and never reaches the network.
 const blocked = (): Promise<Response> => Promise.reject(new Error('read-only mode: no requests to wordpress.org'))
 // The automatic stop: the third block (429, 403, …) in 24 h switches refresh off until the owner clears it.
-const stop = createStop({ file: join(cfg.dataDir, 'stop.json') })
+const slackCfg = slackFromEnv()
+const slack = slackCfg ? createSlackNotifier(slackCfg, { userAgent: cfg.userAgent }) : null
+const stop = createStop({
+  file: join(cfg.dataDir, 'stop.json'),
+  onStop: (host, at) => {
+    void slack?.send(
+      `:octagonal_sign: GTE dashboard stopped refreshing at ${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC: ` +
+        `${host} answered with a block (429/403), the 3rd in 24 h. The page now serves the saved data.\n` +
+        `To clear: \`systemctl stop gte-dashboard\`, delete \`${join(cfg.dataDir, 'stop.json')}\`, \`systemctl start gte-dashboard\`.` +
+        (cfg.publicUrl ? `\n${cfg.publicUrl}/` : ''),
+    )
+  },
+})
 const readOnly = () => cfg.readOnly || stop.stoppedAt() !== null
 const guarded: typeof fetch = (input, init) => (readOnly() ? blocked() : globalThis.fetch(input, init))
 function host(name: string, gapMs?: number, ceiling?: { count: number; windowMs: number }) {
@@ -107,7 +120,7 @@ const server = createServer({ basePath: cfg.basePath, publicDir, projects: () =>
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
   console.log(
-    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${CEILING.count} requests in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}` +
+    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${CEILING.count} requests in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}, Slack notices ${slack ? 'on' : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
       `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +
