@@ -4,7 +4,7 @@ import { mustPause, type Gate } from './gate.ts'
 import { links, parseAnswer, splitLocaleKey, type SetStats } from './sets.ts'
 import type { createJsonMap } from './store.ts'
 import type { LocaleInfo } from './view.ts'
-import { parseCards, parseRequestsFeed, parseStats, type Card, type ProjectType, type Request, type StatRow } from './wporg-pages.ts'
+import { parseCards, parseRequestsFeed, parseStats, parseSubProjects, type Card, type ProjectType, type Request, type StatRow, type SubProjectRow } from './wporg-pages.ts'
 
 /**
  * Per-locale information beside the core table: open Polyglots requests, plugin and
@@ -31,7 +31,7 @@ const LOCALE_COST = 40
 const PEOPLE_RESERVE = 40
 const FEED_PAGE = 10
 const FEED_MAX_PAGES = 3
-/** Each plugin costs 4 API requests (one per sub-project). */
+/** Each plugin costs 4 API requests (one per sub-project), or 1 locale page with `requestCounts: 'page'`. */
 const MAX_REQUEST_PROJECTS = 8
 const HISTORY_DAYS = 90
 const LIST_MAX = 20
@@ -77,7 +77,14 @@ export type ExtrasOptions = {
   maxQueue?: number
   /** A refresh button does nothing for data younger than this. Default EXTRAS_MIN_AGE. */
   minAgeMs?: number
+  /**
+   * Where the Requests panel gets a plugin's counts. `api`: 4 API calls (one per sub-project).
+   * `page`: 1 locale page (HTML, all 4 sub-projects, this locale only). Themes always use the API (1 call).
+   */
+  requestCounts?: RequestCountsSource
 }
+
+export type RequestCountsSource = 'api' | 'page'
 
 type Task = { id: string; run: () => Promise<boolean> }
 
@@ -156,6 +163,7 @@ export function createExtras(o: ExtrasOptions) {
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const gapMs = o.gapMs ?? 10_000
   const minAge = o.minAgeMs ?? EXTRAS_MIN_AGE
+  const countsFrom: RequestCountsSource = o.requestCounts ?? 'api'
   const runnerOpts = { now, log, sleep, maxQueue: o.maxQueue ?? MAX_QUEUE }
   const tr = createRunner(o.translate, runnerOpts, 'translate.wordpress.org')
   const mk = createRunner(o.make, runnerOpts, 'make.wordpress.org')
@@ -204,6 +212,7 @@ export function createExtras(o: ExtrasOptions) {
 
   /** `counts`: also queue the API calls for the plugin and theme counts (up to 4 per request). */
   function requestsTask(info: LocaleInfo & { wpLocale: string }, counts = true): Task {
+    const key = info.key
     const id = `requests:${info.wpLocale}`
     return {
       id,
@@ -226,7 +235,7 @@ export function createExtras(o: ExtrasOptions) {
           if (items.length < FEED_PAGE) break
         }
         saveOk(id, all)
-        if (counts) queueRequestProjects(all)
+        if (counts) queueRequestProjects(key, all)
         return true
       },
     }
@@ -254,10 +263,19 @@ export function createExtras(o: ExtrasOptions) {
     }
   }
 
-  function queueRequestProjects(reqs: Request[]): void {
+  /** The locale page of one plugin: its 4 sub-projects in one request, for one locale. */
+  const pageId = (key: string, slug: string) => `projpage:${key}:${slug}`
+
+  function queueRequestProjects(key: string, reqs: Request[]): void {
+    const { locale, slug: localeSlug } = splitLocaleKey(key)
     for (const r of reqs.slice(0, MAX_REQUEST_PROJECTS)) {
       const p = r.projects[0]
       if (!p) continue
+      if (countsFrom === 'page' && p.type === 'plugins') {
+        const id = pageId(key, p.slug)
+        if (old(id, minAge)) tr.add(pageTask(id, `${LOCALE_BASE}${locale}/${localeSlug}/wp-plugins/${p.slug}/`, parseSubProjects))
+        continue
+      }
       for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, minAge)) tr.add(projectTask(part.path))
     }
   }
@@ -376,6 +394,13 @@ export function createExtras(o: ExtrasOptions) {
       const counts = (r: Request): RequestCounts[] => {
         const p = r.projects[0]
         if (!p) return []
+        if (countsFrom === 'page' && p.type === 'plugins') {
+          const rows = entry(pageId(key, p.slug))?.data as SubProjectRow[] | null | undefined
+          return parts(p.type, p.slug).flatMap(({ label, path }) => {
+            const s = rows?.find((x) => x.sub === path.split('/').pop())
+            return s ? [{ label, percent: s.percent, waiting: s.waiting, fuzzy: s.fuzzy, untranslated: s.untranslated, link: links(path, { locale, slug }).set }] : []
+          })
+        }
         return parts(p.type, p.slug).flatMap(({ label, path }) => {
           const sets = entry(`project:${path}`)?.data as SetStats[] | null | undefined
           const s = sets?.find((x) => x.locale === locale && x.slug === slug)
@@ -390,7 +415,7 @@ export function createExtras(o: ExtrasOptions) {
       const reqId = `requests:${info.wpLocale}`
       return {
         requests: info.wpLocale
-          ? panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:'), (rs) => rs.map((r) => ({ ...r, counts: counts(r) })))
+          ? panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:') || tr.busy(`projpage:${key}:`), (rs) => rs.map((r) => ({ ...r, counts: counts(r) })))
           : null,
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },

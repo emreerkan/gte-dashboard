@@ -23,10 +23,11 @@ function defaultRespond(url: string): HttpResult {
   if (url.includes('/api/projects/')) return ok(fx('wp-dev.json'))
   if (url.includes('/stats/')) return ok(fx('stats-plugins-tr.html'))
   if (url.includes('wp-themes/?filter')) return ok(fx('cards-empty.html'))
+  if (/\/locale\/[^?]*\/wp-plugins\/[^/?]+\/$/.test(url)) return ok(fx('locale-project-akismet-nl.html'))
   return ok(fx('cards-plugins-tr.html'))
 }
 
-function setup(respond: Respond = defaultRespond, extra: { maxQueue?: number; hold?: Promise<void> } = {}) {
+function setup(respond: Respond = defaultRespond, extra: { maxQueue?: number; hold?: Promise<void>; requestCounts?: 'api' | 'page' } = {}) {
   let t = T0
   const urls: string[] = []
   const times: number[] = []
@@ -35,7 +36,7 @@ function setup(respond: Respond = defaultRespond, extra: { maxQueue?: number; ho
   const tGate = createGate({ name: 'translate', ...opts })
   const mGate = createGate({ name: 'make', ...opts })
   const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
-  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : k === 'de' ? DE : null), ...opts })
+  const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : k === 'de' ? DE : null), requestCounts: extra.requestCounts, ...opts })
   return { x, urls, times, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
 }
 
@@ -272,4 +273,31 @@ test('requests:feed refreshes the request list only: no API calls for the plugin
   assert.ok(h.urls.every((u) => u.includes('make.wordpress.org')), 'feed pages only')
   assert.ok((h.x.view('tr')!.requests!.data?.length ?? 0) > 0)
   assert.equal(h.x.refresh('tr', 'requests:feed'), 'fresh')
+})
+
+test('requestCounts page: one locale page per plugin instead of 4 API calls', async () => {
+  const h = setup(defaultRespond, { requestCounts: 'page' })
+  assert.equal(h.x.refresh('tr', 'requests'), 'queued')
+  await h.x.idle()
+  const tr = h.urls.filter((u) => u.includes('translate.wordpress.org'))
+  assert.ok(tr.includes('https://translate.wordpress.org/locale/tr/default/wp-plugins/taxten-fatura-entegratoru/'), tr.join('\n'))
+  assert.ok(!tr.some((u) => u.includes('/api/projects/wp-plugins/')), 'no API call for a plugin')
+  assert.equal(tr.filter((u) => u.includes('taxten-fatura-entegratoru')).length, 1)
+  const first = h.x.view('tr')!.requests!.data![0]
+  assert.deepEqual(first.counts, [
+    { label: 'Stable', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/stable/tr/default/' },
+    { label: 'Dev', percent: 99, waiting: 0, fuzzy: 0, untranslated: 2, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/dev/tr/default/' },
+    { label: 'Stable readme', percent: 100, waiting: 0, fuzzy: 0, untranslated: 0, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/stable-readme/tr/default/' },
+    { label: 'Dev readme', percent: 98, waiting: 0, fuzzy: 0, untranslated: 1, link: 'https://translate.wordpress.org/projects/wp-plugins/taxten-fatura-entegratoru/dev-readme/tr/default/' },
+  ])
+  assert.equal(h.x.refresh('tr', 'requests'), 'fresh')
+})
+
+test('requestCounts page: a changed locale page is an error on that plugin, the host goes on', async () => {
+  const h = setup((url) => (/\/locale\/[^?]*\/wp-plugins\/[^/?]+\/$/.test(url) ? ok('<html></html>') : defaultRespond(url)), { requestCounts: 'page' })
+  h.x.refresh('tr', 'requests')
+  await h.x.idle()
+  assert.equal(h.tGate.paused(), false)
+  assert.ok(h.x.view('tr')!.requests!.data!.every((r) => r.counts.length === 0 || r.projects[0]?.type === 'themes'))
+  assert.ok(h.urls.filter((u) => /\/locale\/[^?]*\/wp-plugins\/[^/?]+\/$/.test(u)).length > 1, 'every plugin is tried')
 })

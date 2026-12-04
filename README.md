@@ -92,8 +92,8 @@ does not allow a shorter gap. Raise `GAP_MS` if your host gets 429s.
 The locale panels (requests, plugin and theme queues, top 500) refresh by themselves only
 in one case: when a person who has used the page (a click, a key, a scroll) opens the Requests,
 Plugins, Themes or Top 500 view, its panels older than 15 minutes refresh (the shown order of a
-queue; both top 500 lists; for Requests only the feed, because the plugin counts cost up to 4 API
-calls per request and stay on the button), each at most once every 15 minutes. The overview stays manual.
+queue; both top 500 lists; for Requests only the feed, because the plugin counts cost up to 8
+more requests and stay on the button), each at most once every 15 minutes. The overview stays manual.
 Each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
 refreshes only that panel (not again within 15 minutes, `LOCALE_MIN_AGE_MS`). Their sources are the
@@ -133,6 +133,7 @@ Environment:
 | `DATA_DIR` | `./data` | holds `store.json` (last good answer per project), `extras.json` (locale panels) `stop.json` (block times; the automatic stop) and `state.json` (per host: pause end, last request time, extras budget; the unfinished refresh run at shutdown; panel button presses per locale; the last night run) |
 | `BASE_PATH` | `/gte-dashboard` | public path prefix |
 | `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` | unset | both set: when the automatic stop trips, a Slack bot posts a notice to the channel (ID or name; the bot needs `chat:write` and must be in the channel). Put the token in a root-only `EnvironmentFile`, not in a unit file |
+| `REQUEST_COUNTS` | `page` | where the Requests panel gets a plugin's counts (up to 8 plugins per press). `page`: 1 locale page per plugin (HTML: the 4 sub-projects for that locale). `api`: 4 API calls per plugin (one per sub-project; answers are shared by every locale). Themes always use the API (1 call). The HTML can change without notice: if the parser fails, that plugin shows no counts and the log has `extras: projpage:…: source changed`; set `api` and restart |
 | `GAP_MS` | `10000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 
 ## Projects

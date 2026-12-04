@@ -41,7 +41,7 @@ export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
 export const PAUSE_STEPS_MS = [PAUSE_MS, 2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page' } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   // The public address (e.g. https://example.org/gte-dashboard): share preview image, User-Agent.
   // `1`: serve the saved data only. No request goes to wordpress.org, and the night run is off.
@@ -61,5 +61,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     nightly: readOnly ? null : parseUtcTime(e.NIGHTLY_UTC ?? '23:18'),
     publicUrl,
     userAgent: userAgent(publicUrl),
+    // Requests panel counts: `page` (default) reads 1 locale page per plugin (HTML); `api` makes 4 API calls per plugin.
+    requestCounts: e.REQUEST_COUNTS === 'api' ? 'api' : 'page',
   }
 }

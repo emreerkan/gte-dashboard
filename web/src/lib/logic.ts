@@ -250,7 +250,7 @@ export const AUTO_PANEL_EVERY_MS = 15 * 60_000
 
 /**
  * Panels of the open view to refresh by themselves: Plugins and Themes (the shown order), Top 500
- * (both), Requests (the feed only: the plugin counts cost up to 32 API calls, so they stay on the
+ * (both), Requests (the feed only: the plugin counts cost up to 8 more requests, so they stay on the
  * button). Only panels older than the server's min age, not loading, not paused, each tried at most
  * once per AUTO_PANEL_EVERY_MS (`tried`: source -> time). The overview stays manual: it shows every panel.
  */

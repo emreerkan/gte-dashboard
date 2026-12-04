@@ -119,3 +119,27 @@ export function parseStats(html: string): StatRow[] {
   if (rows.length === 0) throw changed()
   return rows
 }
+
+/** One sub-project row of a plugin's locale page (`/locale/<locale>/<slug>/wp-plugins/<plugin>/`). */
+export type SubProjectRow = { sub: string; percent: number; translated: number; fuzzy: number; untranslated: number; waiting: number }
+
+/** The sub-project table of a plugin's locale page: one row each for stable, dev and their readmes. */
+export function parseSubProjects(html: string): SubProjectRow[] {
+  const table = /<table class="gp-table locale-sub-projects">([\s\S]*?)<\/table>/.exec(html)
+  if (!table) throw changed()
+  const rows = [...table[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+    .map(([, tr]) => tr)
+    .filter((tr) => tr.includes('class="set-name"'))
+    .map((tr) => {
+      const name = /<td class="set-name">[\s\S]*?<a href="\/projects\/wp-plugins\/[^/"]+\/([^/"]+)\/[^"]*">[\s\S]*?class="sub-project-status[^"]*">\s*([\d.]+)%/.exec(tr)
+      if (!name) throw changed()
+      const col = (cls: string) => {
+        const v = new RegExp(`<td class="stats ${cls}">\\s*<a[^>]*>([^<]*)</a>`).exec(tr)
+        if (!v) throw changed()
+        return num(v[1])
+      }
+      return { sub: name[1], percent: Number(name[2]), translated: col('translated'), fuzzy: col('fuzzy'), untranslated: col('untranslated'), waiting: col('waiting') }
+    })
+  if (rows.length === 0) throw changed()
+  return rows
+}

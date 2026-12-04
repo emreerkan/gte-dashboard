@@ -73,6 +73,7 @@ const extras = createExtras({
   map: extrasMap,
   gapMs: cfg.gapMs,
   minAgeMs: LOCALE_MIN_AGE_MS,
+  requestCounts: cfg.requestCounts,
   locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
 })
 // Panel button presses per locale: the night run refreshes the locales with one in the last 7 days.
@@ -120,7 +121,7 @@ const server = createServer({ basePath: cfg.basePath, publicDir, projects: () =>
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
   console.log(
-    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${CEILING.count} requests in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}, Slack notices ${slack ? 'on' : 'off'}` +
+    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (delete ${join(cfg.dataDir, 'stop.json')} and restart to clear), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${CORE_MIN_AGE_MS / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${CEILING.count} requests in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, request counts from the ${cfg.requestCounts === 'page' ? 'locale page' : 'API'}, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}, Slack notices ${slack ? 'on' : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
       `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +

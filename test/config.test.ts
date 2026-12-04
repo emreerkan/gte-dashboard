@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)' })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', requestCounts: 'page' })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -42,4 +42,9 @@ test('READ_ONLY=1: read-only mode, and the night run is off whatever NIGHTLY_UTC
     assert.equal(env({ READ_ONLY: v }).readOnly, false, v)
     assert.deepEqual(env({ READ_ONLY: v }).nightly, { h: 23, m: 18 }, v)
   }
+})
+
+test('REQUEST_COUNTS: page by default, api only when set to api', () => {
+  assert.equal(env({ REQUEST_COUNTS: 'api' }).requestCounts, 'api')
+  for (const v of ['', 'page', 'API', 'x']) assert.equal(env({ REQUEST_COUNTS: v }).requestCounts, 'page', v)
 })
