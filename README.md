@@ -20,6 +20,9 @@ one-click links into translate.wordpress.org.
 - A sidebar per section with counts; an overview with one card per section.
 - **My list**: each person can hide the projects they do not work on (per locale, kept in
   the browser only). Hidden projects leave the table and every count.
+- **Mark as done**: each open request has a button that moves it to a Done list (per locale,
+  kept in this browser's localStorage). The sidebar and overview count only the waiting ones. A done
+  request that gets new replies shows how many; a resolved request leaves the feed and its mark is dropped.
 - The page opens the last locale used in this browser when the URL has none; the logo
   forgets it and goes back to the start page.
 - Light, dark or system colour theme; the choice is kept in the browser.

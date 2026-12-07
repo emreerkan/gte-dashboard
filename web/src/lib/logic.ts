@@ -298,3 +298,52 @@ export function activePause(a: number | null | undefined, b: number | null | und
   const until = Math.max(a ?? 0, b ?? 0)
   return until > now ? until : null
 }
+
+/** A request marked done in this browser: when, and its comment count then. */
+export type DoneMark = { at: number; comments: number }
+/** Locale key -> request link -> mark. */
+export type DoneMap = Record<string, Record<string, DoneMark>>
+
+const isMark = (v: unknown): v is DoneMark =>
+  !!v && typeof v === 'object' && typeof (v as DoneMark).at === 'number' && typeof (v as DoneMark).comments === 'number'
+
+export function doneFor(stored: unknown, key: string): Record<string, DoneMark> {
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {}
+  const v = (stored as Record<string, unknown>)[key]
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  return Object.fromEntries(Object.entries(v).filter(([, m]) => isMark(m))) as Record<string, DoneMark>
+}
+
+const baseMap = (stored: unknown): DoneMap => (stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...(stored as DoneMap) } : {})
+
+/** Mark a request done (with its comment count now), or undo the mark; a locale with nothing done is dropped. */
+export function toggleDone(stored: unknown, key: string, link: string, comments: number, now: number): DoneMap {
+  const base = baseMap(stored)
+  const marks = doneFor(base, key)
+  if (link in marks) delete marks[link]
+  else marks[link] = { at: now, comments }
+  if (Object.keys(marks).length) base[key] = marks
+  else delete base[key]
+  return base
+}
+
+/** Drop the marks of requests that are no longer open (resolved); the same object when nothing changes. */
+export function pruneDone<T>(stored: T, key: string, open: string[]): T | DoneMap {
+  const marks = doneFor(stored, key)
+  const keep = new Set(open)
+  const gone = Object.keys(marks).filter((l) => !keep.has(l))
+  if (gone.length === 0) return stored
+  const base = baseMap(stored)
+  for (const l of gone) delete marks[l]
+  if (Object.keys(marks).length) base[key] = marks
+  else delete base[key]
+  return base
+}
+
+/** Waiting requests first, in feed order; then done ones, each with the replies since it was marked. */
+export function splitRequests<R extends { link: string; comments: number }>(reqs: R[], marks: Record<string, DoneMark>) {
+  return {
+    waiting: reqs.filter((r) => !marks[r.link]),
+    done: reqs.filter((r) => marks[r.link]).map((r) => ({ ...r, newReplies: Math.max(0, r.comments - marks[r.link].comments) })),
+  }
+}

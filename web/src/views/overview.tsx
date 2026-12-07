@@ -20,7 +20,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
       </Card>
     )
   }
-  const x = derive(status, extras, ui.branches, ui.order, d.hidden)
+  const x = derive(status, extras, ui.branches, ui.order, d.hidden, d.done)
   const now = d.now()
   const oldest = coreOldest(status?.rows ?? [])
   const coreFoot = oldest === null ? 'No data yet' : `Updated ${formatAge(now - oldest)} ago${now - oldest > CORE_MAX_AGE_MS ? ' · old' : ''}`
@@ -33,7 +33,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
         detail={status ? `${x.tabs.review} to review · ${x.tabs.translate} to translate (${ui.branches === 'latest' ? 'latest 3 branches' : 'all branches'})` : 'Loading…'}
         foot={coreFoot} alert={x.tabs.work > 0} />
       <Summary d={d} view="requests" title="Open requests" value={x.requests ? String(x.requests.open) : '–'} unit="open"
-        detail={x.requests ? `${x.requests.noReply} without a reply` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
+        detail={x.requests ? `${x.requests.noReply} without a reply${x.requests.done ? ` · ${x.requests.done} done` : ''}` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
       <Summary d={d} view="plugins" title="Plugins" value={x.plugins ?? '–'} unit="with waiting or fuzzy strings"
         detail={x.plugins === null ? 'Press Load on the Plugins page' : `${ui.order === 'most' ? 'Most' : 'Oldest'} first list`} foot={age(extras?.waiting.plugins[ui.order])} />
       <Summary d={d} view="themes" title="Themes" value={x.themes ?? '–'} unit="with waiting or fuzzy strings"

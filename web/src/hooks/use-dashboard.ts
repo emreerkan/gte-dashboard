@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { activePause, autoPanels, hiddenFor, latestOnly, startLocale, toggleHidden, viewDue, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, autoPanels, doneFor, hiddenFor, latestOnly, pruneDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -26,6 +26,14 @@ const storedLocale = {
 const HIDDEN_KEY = 'gte-dashboard:hidden'
 function readHidden(): unknown {
   try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? 'null') } catch { return null }
+}
+/** Requests the person marked done, per locale; this browser only. */
+const DONE_KEY = 'gte-dashboard:done'
+function readDone(): unknown {
+  try { return JSON.parse(localStorage.getItem(DONE_KEY) ?? 'null') } catch { return null }
+}
+function writeDone(v: DoneMap): void {
+  try { localStorage.setItem(DONE_KEY, JSON.stringify(v)) } catch { /* not kept */ }
 }
 function writeHidden(v: HiddenMap): void {
   try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(v)) } catch { /* not kept */ }
@@ -70,6 +78,7 @@ export function useDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [skew, setSkew] = useState(0)
   const [hiddenAll, setHiddenAll] = useState<unknown>(readHidden)
+  const [doneAll, setDoneAll] = useState<unknown>(readDone)
   const [, setTick] = useState(0)
 
   const statusReq = useRef(latestOnly())
@@ -220,7 +229,10 @@ export function useDashboard() {
 
   // Another tab changed the list.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === HIDDEN_KEY) setHiddenAll(readHidden()) }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === HIDDEN_KEY) setHiddenAll(readHidden())
+      if (e.key === DONE_KEY) setDoneAll(readDone())
+    }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
@@ -234,6 +246,29 @@ export function useDashboard() {
       return next
     })
   }, [])
+
+  /** Mark an open request done for this locale, or back to waiting. */
+  const toggleRequest = useCallback((link: string, comments: number) => {
+    const key = localeRef.current
+    if (!key) return
+    const next = toggleDone(readDone(), key, link, comments, Date.now())
+    writeDone(next)
+    setDoneAll(next)
+  }, [])
+
+  // A resolved request leaves the feed: forget its mark (only after a load without an error).
+  // Keyed on the link list only: a locale change keeps the old list until `extras` is reset, so it never prunes the new locale with the old feed.
+  const openLinks = extras?.requests?.error ? null : extras?.requests?.data?.map((r) => r.link) ?? null
+  const openKey = openLinks?.join('\n') ?? null
+  useEffect(() => {
+    const key = localeRef.current
+    if (!key || openKey === null) return
+    const stored = readDone()
+    const next = pruneDone(stored, key, openKey === '' ? [] : openKey.split('\n'))
+    if (next === stored) return
+    writeDone(next as DoneMap)
+    setDoneAll(next)
+  }, [openKey])
 
   // The open view's old panels refresh by themselves (Plugins, Themes, Top 500), once a person uses the page.
   useEffect(() => {
@@ -275,8 +310,9 @@ export function useDashboard() {
   }, [loadStatus])
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
+  const done = ui.locale ? doneFor(doneAll, ui.locale) : {}
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

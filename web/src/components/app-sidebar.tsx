@@ -22,7 +22,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
   // The refresh buttons keep it open, because their result shows in the sidebar.
   const { isMobile, setOpenMobile } = useSidebar()
   const go = (f: () => void) => () => { f(); if (isMobile) setOpenMobile(false) }
-  const x = derive(status, extras, ui.branches, ui.order, d.hidden)
+  const x = derive(status, extras, ui.branches, ui.order, d.hidden, d.done)
   const items: Item[] = [
     { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
     { view: 'core', label: 'Projects', icon: <Gauge />, badge: status ? String(x.tabs.work) : null, alert: x.tabs.work > 0 },

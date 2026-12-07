@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -320,4 +320,39 @@ test('listCount: exact on one page, a lower bound when paged, at most 100+', () 
   assert.equal(listCount(24, 48), '100+')
   assert.equal(listCount(24, null), '24+', 'saved before page counts: a full page may have more')
   assert.equal(listCount(20, null), '20')
+})
+
+const req = (link, comments = 0) => ({ title: link, link, date: 0, author: 'a', comments, locales: ['tr_TR'], projects: [], counts: [] })
+
+test('toggleDone: marks a request done for one locale with its comment count, a second press undoes it', () => {
+  const a = toggleDone(null, 'tr', 'https://x/1', 2, 1000)
+  assert.deepEqual(a, { tr: { 'https://x/1': { at: 1000, comments: 2 } } })
+  assert.deepEqual(doneFor(a, 'tr'), { 'https://x/1': { at: 1000, comments: 2 } })
+  assert.deepEqual(doneFor(a, 'de'), {})
+  assert.deepEqual(toggleDone(a, 'tr', 'https://x/1', 2, 2000), {}, 'a locale with nothing done is dropped')
+})
+
+test('doneFor: bad stored values are no marks', () => {
+  for (const v of [null, 'x', [], { tr: 'x' }, { tr: [] }]) assert.deepEqual(doneFor(v, 'tr'), {}, JSON.stringify(v))
+  assert.deepEqual(doneFor({ tr: { a: { at: 1, comments: 0 }, b: 'x', c: { at: 'x' } } }, 'tr'), { a: { at: 1, comments: 0 } })
+})
+
+test('pruneDone: forgets marks of requests that are no longer open, for that locale only', () => {
+  const s = { tr: { 'https://x/1': { at: 1, comments: 0 }, 'https://x/2': { at: 1, comments: 0 } }, de: { 'https://x/9': { at: 1, comments: 0 } } }
+  assert.deepEqual(pruneDone(s, 'tr', ['https://x/2', 'https://x/3']), { tr: { 'https://x/2': { at: 1, comments: 0 } }, de: s.de })
+  assert.deepEqual(pruneDone(s, 'tr', []), { de: s.de })
+  assert.equal(pruneDone(s, 'tr', ['https://x/1', 'https://x/2']), s, 'unchanged: the same object')
+})
+
+test('splitRequests: waiting first, then done; a new reply after done is flagged', () => {
+  const marks = { 'https://x/2': { at: 1, comments: 1 }, 'https://x/3': { at: 1, comments: 4 } }
+  const s = splitRequests([req('https://x/1'), req('https://x/2', 3), req('https://x/3', 4)], marks)
+  assert.deepEqual(s.waiting.map((r) => r.link), ['https://x/1'])
+  assert.deepEqual(s.done.map((r) => [r.link, r.newReplies]), [['https://x/2', 2], ['https://x/3', 0]])
+})
+
+test('derive counts only the requests that are not done', () => {
+  const extras = { requests: { data: [req('https://x/1'), req('https://x/2', 1), req('https://x/3')] }, waiting: { plugins: { most: { data: null } }, themes: { most: { data: null } } } }
+  const x = derive(null, extras, 'all', 'most', [], { 'https://x/1': { at: 1, comments: 0 } })
+  assert.deepEqual(x.requests, { open: 2, noReply: 1, done: 1 })
 })
