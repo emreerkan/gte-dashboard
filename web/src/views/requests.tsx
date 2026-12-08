@@ -1,13 +1,14 @@
 import { Check, MessageSquare, Undo2 } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { countLabel, useOpenSelected } from '@/components/selection-bar'
+import { CopyNames } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
-import { formatAge, otherLocales, splitRequests } from '@/lib/logic'
+import { countLabel, formatAge, otherLocales, projectPath, splitRequests } from '@/lib/logic'
 import type { Request } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -48,6 +49,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
                   <Button size="sm" variant="outline" disabled={pickedWaiting.length === 0} onClick={() => bulk(pickedWaiting, true)}><Check aria-hidden="true" />Mark as done{countLabel(pickedWaiting.length)}</Button>
                   <Button size="sm" variant="outline" disabled={pickedDone.length === 0} onClick={() => bulk(pickedDone, false)}><Undo2 aria-hidden="true" />Mark as waiting{countLabel(pickedDone.length)}</Button>
                   {open.button}
+                  <CopyNames sel={sel} name={(link) => { const p = (d.extras?.requests?.data ?? []).find((r) => r.link === link)?.projects[0]; return p ? projectPath(p) : null }} />
                 </div>
                 {open.note}
               </div>

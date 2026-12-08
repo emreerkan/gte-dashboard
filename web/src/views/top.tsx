@@ -1,12 +1,13 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { useOpenSelected } from '@/components/selection-bar'
+import { CopyNames } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { projectLink } from '@/lib/logic'
+import { projectLink, projectPath } from '@/lib/logic'
 import type { ProjectType, StatRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -79,7 +80,12 @@ function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRo
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{title}</h3>
-        {rows.length > 0 && open.button}
+        {rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {open.button}
+            <CopyNames sel={sel} name={(slug) => { const r = shown.find((x) => x.slug === slug); return r ? projectPath(r) : null }} />
+          </div>
+        )}
       </div>
       {open.note}
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">None.</p> : (

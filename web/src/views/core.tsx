@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useOpenSelected } from '@/components/selection-bar'
+import { CopyNames } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
 import { derive } from '@/lib/derive'
 import { durationText, filterRows, formatAge, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
@@ -81,6 +82,7 @@ export function CoreView({ d }: { d: Dashboard }) {
           </Tabs>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {!editing && open.button}
+            {!editing && <CopyNames sel={sel} name={(path) => path} />}
             <Button size="sm" variant={editing ? 'default' : 'outline'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
               {editing ? <Check aria-hidden="true" /> : <ListChecks aria-hidden="true" />}
               {editing ? 'Done' : 'Edit my list'}

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -394,4 +394,14 @@ test('openTabs: a cancel stops before the next tab', async () => {
   const r = await openTabs(['u1', 'u2', 'u3'], { open: (u) => { opened.push(u); stop = true; return {} }, sleep: async () => {}, intervalMs: 1, cancelled: () => stop })
   assert.deepEqual(opened, ['u1'])
   assert.deepEqual(r, { opened: 1, blocked: 0, cancelled: true, left: ['u2', 'u3'] })
+})
+
+test('projectPath: the project path of a plugin or theme', () => {
+  assert.equal(projectPath({ type: 'plugins', slug: 'akismet' }), 'wp-plugins/akismet')
+  assert.equal(projectPath({ type: 'themes', slug: 'twentytwentyfive' }), 'wp-themes/twentytwentyfive')
+})
+
+test('namesText: one name per line, in list order, no duplicates or blanks', () => {
+  assert.equal(namesText(['wp-themes/a', null, 'wp-themes/b', 'wp-themes/a']), 'wp-themes/a\nwp-themes/b')
+  assert.equal(namesText([]), '')
 })

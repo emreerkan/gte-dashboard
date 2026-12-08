@@ -400,3 +400,14 @@ export async function openTabs(
 
 /** At most this many tabs per press of "Open selected"; the rest stay selected for the next press. */
 export const OPEN_MAX = 25
+
+/** The project path of a plugin or theme, as in the API: `wp-plugins/akismet`. */
+export const projectPath = (p: ProjectRef): string => `wp-${p.type}/${p.slug}`
+
+/** "Copy names": one name per line, in list order, without blanks or duplicates. */
+export function namesText(names: (string | null | undefined)[]): string {
+  return [...new Set(names.filter((n): n is string => Boolean(n)))].join('\n')
+}
+
+/** "(n)" after an action label while rows are selected. */
+export const countLabel = (n: number) => (n ? ` (${n})` : '')

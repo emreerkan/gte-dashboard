@@ -1,12 +1,13 @@
 import { PanelStatus } from '@/components/panel-status'
-import { useOpenSelected } from '@/components/selection-bar'
+import { CopyNames } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { projectLink } from '@/lib/logic'
+import { projectLink, projectPath } from '@/lib/logic'
 import type { Order, ProjectType } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -31,7 +32,10 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {open.button}
+          <div className="flex flex-wrap items-center gap-2">
+            {open.button}
+            <CopyNames sel={sel} name={(slug) => projectPath({ type, slug })} />
+          </div>
           <ToggleGroup type="single" variant="outline" size="sm" value={order} onValueChange={(v) => v && d.update({ order: v as Order })} aria-label="Order">
             <ToggleGroupItem value="most">Most first</ToggleGroupItem>
             <ToggleGroupItem value="oldest">Oldest first</ToggleGroupItem>
