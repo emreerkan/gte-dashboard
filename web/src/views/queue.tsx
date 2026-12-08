@@ -1,8 +1,11 @@
 import { PanelStatus } from '@/components/panel-status'
+import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useSelection } from '@/hooks/use-selection'
 import { projectLink } from '@/lib/logic'
 import type { Order, ProjectType } from '@/lib/types'
 
@@ -12,6 +15,12 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
   const order = d.ui.order
   const p = d.extras?.waiting[type][order] ?? null
   const name = type === 'plugins' ? 'Plugins' : 'Themes'
+  const cards = p?.data ?? []
+  const sel = useSelection(cards.map((c) => c.slug), `${d.ui.locale}:${type}:${order}`)
+  const link = (slug: string) => {
+    const c = cards.find((x) => x.slug === slug)
+    return c ? projectLink(d.ui.locale!, c) : null
+  }
   return (
     <Card>
       <CardHeader>
@@ -27,10 +36,13 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
         {!p || p.data === null ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch this list.</p>
           : p.data.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting.</p>
           : (
+            <>
+            <SelectionBar sel={sel}><OpenSelected sel={sel} url={link} /></SelectionBar>
             <div className="overflow-x-auto rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10"><Checkbox aria-label={`Select every ${type === 'plugins' ? 'plugin' : 'theme'}`} checked={sel.header()} onCheckedChange={(v) => sel.setAll(v === true)} /></TableHead>
                     <TableHead>{type === 'plugins' ? 'Plugin' : 'Theme'}</TableHead>
                     <TableHead className="text-right">Waiting / fuzzy</TableHead>
                     <TableHead className="text-right">Remaining</TableHead>
@@ -39,7 +51,8 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                 </TableHeader>
                 <TableBody>
                   {p.data.map((c) => (
-                    <TableRow key={c.slug}>
+                    <TableRow key={c.slug} data-state={sel.selected.has(c.slug) ? 'selected' : undefined}>
+                      <TableCell className="w-10"><Checkbox aria-label={`Select ${c.name}`} checked={sel.selected.has(c.slug)} onCheckedChange={(v) => sel.toggle(c.slug, v === true)} /></TableCell>
                       <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{n(c.waitingFuzzy)}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{n(c.remaining)}</TableCell>
@@ -49,6 +62,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
       </CardContent>
     </Card>

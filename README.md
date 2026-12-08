@@ -23,6 +23,10 @@ one-click links into translate.wordpress.org.
 - **Mark as done**: each open request has a button that moves it to a Done list (per locale,
   kept in this browser's localStorage). The sidebar and overview count only the waiting ones. A done
   request that gets new replies shows how many; a resolved request leaves the feed and its mark is dropped.
+- **Row checkboxes**: every list (projects, requests, plugin and theme queues, top 500) has row
+  checkboxes and a select-all box. **Open selected** opens the selected rows in new tabs, 0.5 s apart,
+  25 per press; the browser must allow pop-ups for the site, and rows it blocked stay selected. On
+  Requests, selected rows can also be marked as done or as waiting in one press.
 - The page opens the last locale used in this browser when the URL has none; the logo
   forgets it and goes back to the start page.
 - Light, dark or system colour theme; the choice is kept in the browser.

@@ -347,3 +347,56 @@ export function splitRequests<R extends { link: string; comments: number }>(reqs
     done: reqs.filter((r) => marks[r.link]).map((r) => ({ ...r, newReplies: Math.max(0, r.comments - marks[r.link].comments) })),
   }
 }
+
+/** Mark several requests done (a mark keeps its first time and comment count) or waiting. */
+export function setDone(stored: unknown, key: string, items: { link: string; comments: number }[], done: boolean, now: number): DoneMap {
+  const base = baseMap(stored)
+  const marks = doneFor(base, key)
+  for (const it of items) {
+    if (!done) delete marks[it.link]
+    else if (!marks[it.link]) marks[it.link] = { at: now, comments: it.comments }
+  }
+  if (Object.keys(marks).length) base[key] = marks
+  else delete base[key]
+  return base
+}
+
+/** The header checkbox of a list: all, none, or some of its ids are selected. */
+export function selectionState(ids: string[], selected: ReadonlySet<string>): boolean | 'indeterminate' {
+  const n = ids.filter((id) => selected.has(id)).length
+  return n === 0 ? false : n === ids.length ? true : 'indeterminate'
+}
+
+/** Gap between tabs of "Open selected". */
+export const OPEN_INTERVAL_MS = 500
+
+/**
+ * Opens one tab per URL, with a pause between them. A browser allows one pop-up per click, so
+ * every tab after the first needs pop-ups allowed for the site; `open` returns null for a blocked one.
+ */
+export async function openTabs(
+  urls: string[],
+  o: { open: (url: string) => unknown; sleep: (ms: number) => Promise<void>; intervalMs?: number; cancelled?: () => boolean; onProgress?: (done: number, total: number) => void },
+): Promise<{ opened: number; blocked: number; cancelled: boolean; left: string[] }> {
+  let opened = 0
+  let blocked = 0
+  /** Not opened: blocked, or not reached after a cancel. */
+  const left: string[] = []
+  for (let i = 0; i < urls.length; i++) {
+    if (i > 0) {
+      if (o.cancelled?.()) return { opened, blocked, cancelled: true, left: [...left, ...urls.slice(i)] }
+      await o.sleep(o.intervalMs ?? OPEN_INTERVAL_MS)
+      if (o.cancelled?.()) return { opened, blocked, cancelled: true, left: [...left, ...urls.slice(i)] }
+    }
+    if (o.open(urls[i])) opened++
+    else {
+      blocked++
+      left.push(urls[i])
+    }
+    o.onProgress?.(i + 1, urls.length)
+  }
+  return { opened, blocked, cancelled: false, left }
+}
+
+/** At most this many tabs per press of "Open selected"; the rest stay selected for the next press. */
+export const OPEN_MAX = 25

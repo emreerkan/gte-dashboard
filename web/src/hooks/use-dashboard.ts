@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { activePause, autoPanels, doneFor, hiddenFor, latestOnly, pruneDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, autoPanels, doneFor, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -256,6 +256,15 @@ export function useDashboard() {
     setDoneAll(next)
   }, [])
 
+  /** Mark several open requests done, or back to waiting. */
+  const setRequestsDone = useCallback((items: { link: string; comments: number }[], done: boolean) => {
+    const key = localeRef.current
+    if (!key || items.length === 0) return
+    const next = setDone(readDone(), key, items, done, Date.now())
+    writeDone(next)
+    setDoneAll(next)
+  }, [])
+
   // A resolved request leaves the feed: forget its mark (only after a load without an error).
   // Keyed on the link list only: a locale change keeps the old list until `extras` is reset, so it never prunes the new locale with the old feed.
   const openLinks = extras?.requests?.error ? null : extras?.requests?.data?.map((r) => r.link) ?? null
@@ -312,7 +321,7 @@ export function useDashboard() {
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
   const done = ui.locale ? doneFor(doneAll, ui.locale) : {}
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

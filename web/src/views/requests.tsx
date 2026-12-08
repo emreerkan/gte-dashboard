@@ -1,9 +1,12 @@
 import { Check, MessageSquare, Undo2 } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
+import { OpenSelected, SelectionBar } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useSelection, type Selection } from '@/hooks/use-selection'
 import { formatAge, otherLocales, splitRequests } from '@/lib/logic'
 import type { Request } from '@/lib/types'
 
@@ -13,6 +16,15 @@ export function RequestsView({ d }: { d: Dashboard }) {
   const p = d.extras?.requests ?? null
   const wpLocale = d.status?.locale.wpLocale ?? null
   const split = p?.data ? splitRequests(p.data, d.done) : null
+  const waitingIds = split?.waiting.map((r) => r.link) ?? []
+  const doneIds = split?.done.map((r) => r.link) ?? []
+  const sel = useSelection([...waitingIds, ...doneIds], d.ui.locale)
+  const pickedWaiting = split?.waiting.filter((r) => sel.selected.has(r.link)) ?? []
+  const pickedDone = split?.done.filter((r) => sel.selected.has(r.link)) ?? []
+  const bulk = (items: Request[], done: boolean) => {
+    d.setRequestsDone(items.map((r) => ({ link: r.link, comments: r.comments })), done)
+    sel.clear()
+  }
   return (
     <Card>
       <CardHeader>
@@ -30,16 +42,21 @@ export function RequestsView({ d }: { d: Dashboard }) {
           : split.waiting.length + split.done.length === 0 ? <p className="text-sm text-muted-foreground">No open requests.</p>
           : (
             <div className="flex flex-col gap-6">
+              <SelectionBar sel={sel}>
+                <Button size="sm" variant="outline" disabled={pickedWaiting.length === 0} onClick={() => bulk(pickedWaiting, true)}><Check aria-hidden="true" />Mark as done{pickedWaiting.length ? ` (${pickedWaiting.length})` : ''}</Button>
+                <Button size="sm" variant="outline" disabled={pickedDone.length === 0} onClick={() => bulk(pickedDone, false)}><Undo2 aria-hidden="true" />Mark as waiting{pickedDone.length ? ` (${pickedDone.length})` : ''}</Button>
+                <OpenSelected sel={sel} url={(id) => id} />
+              </SelectionBar>
               <section aria-labelledby="req-waiting">
-                <h3 id="req-waiting" className="mb-2 text-sm font-medium">Waiting <span className="text-muted-foreground">({split.waiting.length})</span></h3>
+                <SectionHead id="req-waiting" title="Waiting" ids={waitingIds} sel={sel} />
                 {split.waiting.length === 0
                   ? <p className="text-sm text-muted-foreground">Nothing waiting. All open requests are marked as done.</p>
-                  : <ul className="divide-y">{split.waiting.map((r) => <RequestItem key={r.link} r={r} wpLocale={wpLocale} now={d.now()} onToggle={() => d.toggleRequest(r.link, r.comments)} />)}</ul>}
+                  : <ul className="divide-y">{split.waiting.map((r) => <RequestItem key={r.link} r={r} sel={sel} wpLocale={wpLocale} now={d.now()} onToggle={() => d.toggleRequest(r.link, r.comments)} />)}</ul>}
               </section>
               {split.done.length > 0 && (
                 <section aria-labelledby="req-done">
-                  <h3 id="req-done" className="mb-2 text-sm font-medium">Done <span className="text-muted-foreground">({split.done.length})</span></h3>
-                  <ul className="divide-y">{split.done.map((r) => <RequestItem key={r.link} r={r} done newReplies={r.newReplies} wpLocale={wpLocale} now={d.now()} onToggle={() => d.toggleRequest(r.link, r.comments)} />)}</ul>
+                  <SectionHead id="req-done" title="Done" ids={doneIds} sel={sel} />
+                  <ul className="divide-y">{split.done.map((r) => <RequestItem key={r.link} r={r} sel={sel} done newReplies={r.newReplies} wpLocale={wpLocale} now={d.now()} onToggle={() => d.toggleRequest(r.link, r.comments)} />)}</ul>
                 </section>
               )}
             </div>
@@ -49,12 +66,23 @@ export function RequestsView({ d }: { d: Dashboard }) {
   )
 }
 
-function RequestItem({ r, wpLocale, now, done = false, newReplies = 0, onToggle }: { r: Request; wpLocale: string | null; now: number; done?: boolean; newReplies?: number; onToggle: () => void }) {
+/** A list heading with a checkbox that selects every request of the list. */
+function SectionHead({ id, title, ids, sel }: { id: string; title: string; ids: string[]; sel: Selection }) {
+  return (
+    <div className="mb-2 flex items-center gap-3">
+      {ids.length > 0 && <Checkbox aria-label={`Select every ${title.toLowerCase()} request`} checked={sel.header(ids)} onCheckedChange={(v) => sel.setAll(v === true, ids)} />}
+      <h3 id={id} className="text-sm font-medium">{title} <span className="text-muted-foreground">({ids.length})</span></h3>
+    </div>
+  )
+}
+
+function RequestItem({ r, sel, wpLocale, now, done = false, newReplies = 0, onToggle }: { r: Request; sel: Selection; wpLocale: string | null; now: number; done?: boolean; newReplies?: number; onToggle: () => void }) {
   const others = otherLocales(r.locales, wpLocale)
   // Stable shows the language pack state; other parts only when they have strings to review.
   const counts = r.counts.filter((c, i) => i === 0 || c.waiting || c.fuzzy)
   return (
     <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+      <Checkbox className="mt-1" aria-label={`Select ${r.title}`} checked={sel.selected.has(r.link)} onCheckedChange={(v) => sel.toggle(r.link, v === true)} />
       <div className={done ? 'flex min-w-0 flex-1 flex-col gap-1.5 opacity-60' : 'flex min-w-0 flex-1 flex-col gap-1.5'}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <a target="_blank" rel="noreferrer" className="font-medium link" href={r.link}>{r.title}</a>

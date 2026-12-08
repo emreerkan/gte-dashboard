@@ -1,11 +1,14 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { OpenSelected, SelectionBar } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useSelection, type Selection } from '@/hooks/use-selection'
 import { derive } from '@/lib/derive'
 import { durationText, filterRows, formatAge, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
 import type { Row } from '@/lib/types'
@@ -44,10 +47,13 @@ export function CoreView({ d }: { d: Dashboard }) {
     // d.now() only adds the server clock offset; a new dashboard object each render must not restart the timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waitUntil])
-  if (!status) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
-  const x = derive(status, null, ui.branches, ui.order, d.hidden)
+  const x = status ? derive(status, null, ui.branches, ui.order, d.hidden) : null
   // While editing the list, hidden projects stay in the table (dimmed) so they can be shown again.
-  const rows = sortRows(filterRows(editing ? x.shown : x.rows, ui.tab), sort.key, sort.dir)
+  const rows = x ? sortRows(filterRows(editing ? x.shown : x.rows, ui.tab), sort.key, sort.dir) : []
+  // Rows without a translation set have no page to open.
+  const sel = useSelection(editing ? [] : rows.filter((r) => r.links).map((r) => r.path), ui.locale)
+  if (!status || !x) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
+  const linkOf = (path: string) => rows.find((r) => r.path === path)?.links?.set ?? null
   const hiddenSet = new Set(d.hidden)
   const unknown = unknownNote(x.rows)
   const now = d.now()
@@ -94,11 +100,14 @@ export function CoreView({ d }: { d: Dashboard }) {
           </p>
         )}
         {unknown && ui.tab !== 'all' && <p className="text-sm text-amber-700 dark:text-amber-400">{unknown}</p>}
+        <SelectionBar sel={sel}><OpenSelected sel={sel} url={linkOf} /></SelectionBar>
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                {editing && <TableHead className="w-10"><span className="sr-only">Show</span></TableHead>}
+                {editing
+                  ? <TableHead className="w-10"><span className="sr-only">Show</span></TableHead>
+                  : <TableHead className="w-10"><Checkbox aria-label="Select every project in this view" checked={sel.header()} onCheckedChange={(v) => sel.setAll(v === true)} /></TableHead>}
                 {COLS.map((c) => (
                   <TableHead key={c.key} className={c.num ? 'text-right' : ''} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                     <button type="button" className="inline-flex items-center gap-1 font-medium" onClick={() => onSort(c.key)}>
@@ -113,7 +122,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             <TableBody>
               {rows.map((r) => (
                 <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={rowMinAge} limited={limit.locked ? limit.text : null} onRefresh={() => d.refreshProject(r.path)}
-                  edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} />
+                  edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} sel={editing ? null : sel} />
               ))}
             </TableBody>
           </Table>
@@ -128,10 +137,16 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; limited: string | null; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null }) {
+function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit, sel }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; limited: string | null; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null; sel: Selection | null }) {
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= minAgeMs
+  const picked = sel?.selected.has(r.path) ?? false
   return (
-    <TableRow className={edit?.hidden ? 'opacity-50' : undefined}>
+    <TableRow className={edit?.hidden ? 'opacity-50' : undefined} data-state={picked ? 'selected' : undefined}>
+      {sel && (
+        <TableCell className="w-10">
+          <Checkbox aria-label={`Select ${r.label}`} disabled={!r.links} checked={picked} onCheckedChange={(v) => sel.toggle(r.path, v === true)} />
+        </TableCell>
+      )}
       {edit && (
         <TableCell className="w-10">
           <Button size="icon-sm" variant="ghost" aria-pressed={!edit.hidden} aria-label={`${edit.hidden ? 'Show' : 'Hide'} ${r.label}`} title={edit.hidden ? 'Hidden: show it again' : 'Shown: hide it'} onClick={edit.toggle}>

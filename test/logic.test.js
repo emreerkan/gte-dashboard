@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -355,4 +355,43 @@ test('derive counts only the requests that are not done', () => {
   const extras = { requests: { data: [req('https://x/1'), req('https://x/2', 1), req('https://x/3')] }, waiting: { plugins: { most: { data: null } }, themes: { most: { data: null } } } }
   const x = derive(null, extras, 'all', 'most', [], { 'https://x/1': { at: 1, comments: 0 } })
   assert.deepEqual(x.requests, { open: 2, noReply: 1, done: 1 })
+})
+
+test('setDone: marks several requests done or waiting at once; a mark keeps its first time', () => {
+  const a = setDone(null, 'tr', [{ link: 'a', comments: 1 }, { link: 'b', comments: 0 }], true, 100)
+  assert.deepEqual(a, { tr: { a: { at: 100, comments: 1 }, b: { at: 100, comments: 0 } } })
+  assert.deepEqual(setDone(a, 'tr', [{ link: 'a', comments: 5 }], true, 200).tr.a, { at: 100, comments: 1 })
+  assert.deepEqual(setDone(a, 'tr', [{ link: 'a', comments: 1 }], false, 300), { tr: { b: { at: 100, comments: 0 } } })
+  assert.deepEqual(setDone(a, 'tr', [{ link: 'a', comments: 1 }, { link: 'b', comments: 0 }], false, 300), {})
+})
+
+test('selectionState: the header checkbox for a list', () => {
+  assert.equal(selectionState([], new Set()), false)
+  assert.equal(selectionState(['a', 'b'], new Set()), false)
+  assert.equal(selectionState(['a', 'b'], new Set(['a'])), 'indeterminate')
+  assert.equal(selectionState(['a', 'b'], new Set(['a', 'b', 'z'])), true)
+})
+
+test('openTabs: one tab per URL with a pause between; blocked tabs are counted', async () => {
+  const opened = []
+  const sleeps = []
+  const progress = []
+  const r = await openTabs(['u1', 'u2', 'u3'], {
+    open: (u) => { opened.push(u); return u === 'u1' ? {} : null },
+    sleep: async (ms) => { sleeps.push(ms) },
+    intervalMs: 500,
+    onProgress: (done, total) => progress.push(`${done}/${total}`),
+  })
+  assert.deepEqual(opened, ['u1', 'u2', 'u3'])
+  assert.deepEqual(sleeps, [500, 500], 'no pause before the first or after the last')
+  assert.deepEqual(r, { opened: 1, blocked: 2, cancelled: false, left: ['u2', 'u3'] })
+  assert.deepEqual(progress, ['1/3', '2/3', '3/3'])
+})
+
+test('openTabs: a cancel stops before the next tab', async () => {
+  let stop = false
+  const opened = []
+  const r = await openTabs(['u1', 'u2', 'u3'], { open: (u) => { opened.push(u); stop = true; return {} }, sleep: async () => {}, intervalMs: 1, cancelled: () => stop })
+  assert.deepEqual(opened, ['u1'])
+  assert.deepEqual(r, { opened: 1, blocked: 0, cancelled: true, left: ['u2', 'u3'] })
 })

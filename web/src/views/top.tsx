@@ -1,8 +1,11 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
+import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { Dashboard } from '@/hooks/use-dashboard'
+import { useSelection } from '@/hooks/use-selection'
 import { projectLink } from '@/lib/logic'
 import type { ProjectType, StatRow } from '@/lib/types'
 
@@ -65,20 +68,28 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub: 
 }
 
 function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRow[]; k: string; cols: [string, string]; cells: (r: StatRow) => [string, string] }) {
+  const shown = rows.slice(0, 10)
+  const sel = useSelection(shown.map((r) => r.slug), k)
+  const link = (slug: string) => {
+    const r = shown.find((x) => x.slug === slug)
+    return r ? projectLink(k, r) : null
+  }
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-medium">{title}</h3>
+      <SelectionBar sel={sel}><OpenSelected sel={sel} url={link} /></SelectionBar>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">None.</p> : (
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Name</TableHead><TableHead className="text-right">{cols[0]}</TableHead><TableHead className="text-right">{cols[1]}</TableHead></TableRow>
+              <TableRow><TableHead className="w-10"><Checkbox aria-label={`Select every row of ${title}`} checked={sel.header()} onCheckedChange={(v) => sel.setAll(v === true)} /></TableHead><TableHead>Name</TableHead><TableHead className="text-right">{cols[0]}</TableHead><TableHead className="text-right">{cols[1]}</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {rows.slice(0, 10).map((r) => {
+              {shown.map((r) => {
                 const [a, b] = cells(r)
                 return (
-                  <TableRow key={r.slug}>
+                  <TableRow key={r.slug} data-state={sel.selected.has(r.slug) ? 'selected' : undefined}>
+                    <TableCell className="w-10"><Checkbox aria-label={`Select ${r.name}`} checked={sel.selected.has(r.slug)} onCheckedChange={(v) => sel.toggle(r.slug, v === true)} /></TableCell>
                     <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
                     <TableCell className="text-right tabular-nums">{a}</TableCell>
                     <TableCell className="text-right tabular-nums">{b}</TableCell>
