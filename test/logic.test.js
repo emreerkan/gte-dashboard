@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -404,4 +404,13 @@ test('projectPath: the project path of a plugin or theme', () => {
 test('namesText: one name per line, in list order, no duplicates or blanks', () => {
   assert.equal(namesText(['wp-themes/a', null, 'wp-themes/b', 'wp-themes/a']), 'wp-themes/a\nwp-themes/b')
   assert.equal(namesText([]), '')
+})
+
+test('rangeIds: the rows from the anchor to the clicked row, in either direction', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e']
+  assert.deepEqual(rangeIds(ids, 'b', 'd'), ['b', 'c', 'd'])
+  assert.deepEqual(rangeIds(ids, 'd', 'b'), ['b', 'c', 'd'])
+  assert.deepEqual(rangeIds(ids, 'c', 'c'), ['c'])
+  assert.deepEqual(rangeIds(ids, null, 'c'), ['c'], 'no anchor: the clicked row only')
+  assert.deepEqual(rangeIds(ids, 'gone', 'c'), ['c'], 'anchor no longer shown: the clicked row only')
 })

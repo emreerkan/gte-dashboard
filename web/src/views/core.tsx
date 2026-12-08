@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { CopyNames } from '@/components/selection-bar'
+import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -147,7 +147,7 @@ function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit,
     <TableRow className={edit?.hidden ? 'opacity-50' : undefined} data-state={picked ? 'selected' : undefined}>
       {sel && (
         <TableCell className="w-10">
-          <Checkbox aria-label={`Select ${r.label}`} disabled={!r.links} checked={picked} onCheckedChange={(v) => sel.toggle(r.path, v === true)} />
+          <RowCheckbox sel={sel} id={r.path} label={`Select ${r.label}`} disabled={!r.links} />
         </TableCell>
       )}
       {edit && (

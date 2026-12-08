@@ -411,3 +411,11 @@ export function namesText(names: (string | null | undefined)[]): string {
 
 /** "(n)" after an action label while rows are selected. */
 export const countLabel = (n: number) => (n ? ` (${n})` : '')
+
+/** Shift-click: the shown rows from the last clicked row (the anchor) to this one, either direction. */
+export function rangeIds(ids: string[], anchor: string | null, id: string): string[] {
+  const a = anchor === null ? -1 : ids.indexOf(anchor)
+  const b = ids.indexOf(id)
+  if (a < 0 || b < 0) return [id]
+  return ids.slice(Math.min(a, b), Math.max(a, b) + 1)
+}

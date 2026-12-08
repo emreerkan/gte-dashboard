@@ -1,6 +1,6 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { CopyNames } from '@/components/selection-bar'
+import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -99,7 +99,7 @@ function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRo
                 const [a, b] = cells(r)
                 return (
                   <TableRow key={r.slug} data-state={sel.selected.has(r.slug) ? 'selected' : undefined}>
-                    <TableCell className="w-10"><Checkbox aria-label={`Select ${r.name}`} checked={sel.selected.has(r.slug)} onCheckedChange={(v) => sel.toggle(r.slug, v === true)} /></TableCell>
+                    <TableCell className="w-10"><RowCheckbox sel={sel} id={r.slug} label={`Select ${r.name}`} /></TableCell>
                     <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
                     <TableCell className="text-right tabular-nums">{a}</TableCell>
                     <TableCell className="text-right tabular-nums">{b}</TableCell>

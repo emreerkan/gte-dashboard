@@ -1,6 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import type { Selection } from '@/hooks/use-selection'
 import { countLabel, namesText } from '@/lib/logic'
 
@@ -31,5 +32,21 @@ export function CopyNames({ sel, name }: { sel: Selection; name: (id: string) =>
       {state === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       {state === 'copied' ? `Copied ${n}` : state === 'failed' ? 'Copy failed' : `Copy names${countLabel(n)}`}
     </Button>
+  )
+}
+
+/** A row's checkbox. Shift-click sets every row since the last clicked one to this row's new state. */
+export function RowCheckbox({ sel, id, label, disabled, className }: { sel: Selection; id: string; label: string; disabled?: boolean; className?: string }) {
+  return (
+    <Checkbox
+      className={className}
+      aria-label={label}
+      disabled={disabled}
+      checked={sel.selected.has(id)}
+      // Shift+mousedown would select the page text between the two clicks.
+      onMouseDown={(e) => { if (e.shiftKey) e.preventDefault() }}
+      // preventDefault stops the checkbox's own toggle; the selection decides the new state.
+      onClick={(e) => { e.preventDefault(); sel.click(id, e.shiftKey) }}
+    />
   )
 }

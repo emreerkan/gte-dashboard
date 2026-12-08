@@ -1,6 +1,6 @@
 import { Check, MessageSquare, Undo2 } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { CopyNames } from '@/components/selection-bar'
+import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -88,7 +88,7 @@ function RequestItem({ r, sel, wpLocale, now, done = false, newReplies = 0, onTo
   const counts = r.counts.filter((c, i) => i === 0 || c.waiting || c.fuzzy)
   return (
     <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-      <Checkbox className="mt-1" aria-label={`Select ${r.title}`} checked={sel.selected.has(r.link)} onCheckedChange={(v) => sel.toggle(r.link, v === true)} />
+      <RowCheckbox sel={sel} id={r.link} label={`Select ${r.title}`} className="mt-1" />
       <div className={done ? 'flex min-w-0 flex-1 flex-col gap-1.5 opacity-60' : 'flex min-w-0 flex-1 flex-col gap-1.5'}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <a target="_blank" rel="noreferrer" className="font-medium link" href={r.link}>{r.title}</a>

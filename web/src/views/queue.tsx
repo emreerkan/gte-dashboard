@@ -1,5 +1,5 @@
 import { PanelStatus } from '@/components/panel-status'
-import { CopyNames } from '@/components/selection-bar'
+import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -59,7 +59,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                 <TableBody>
                   {p.data.map((c) => (
                     <TableRow key={c.slug} data-state={sel.selected.has(c.slug) ? 'selected' : undefined}>
-                      <TableCell className="w-10"><Checkbox aria-label={`Select ${c.name}`} checked={sel.selected.has(c.slug)} onCheckedChange={(v) => sel.toggle(c.slug, v === true)} /></TableCell>
+                      <TableCell className="w-10"><RowCheckbox sel={sel} id={c.slug} label={`Select ${c.name}`} /></TableCell>
                       <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{n(c.waitingFuzzy)}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{n(c.remaining)}</TableCell>
