@@ -1,5 +1,5 @@
 import { PanelStatus } from '@/components/panel-status'
-import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { useOpenSelected } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -21,6 +21,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
     const c = cards.find((x) => x.slug === slug)
     return c ? projectLink(d.ui.locale!, c) : null
   }
+  const open = useOpenSelected(sel, link)
   return (
     <Card>
       <CardHeader>
@@ -29,15 +30,17 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
-        <ToggleGroup type="single" variant="outline" size="sm" value={order} onValueChange={(v) => v && d.update({ order: v as Order })} aria-label="Order">
-          <ToggleGroupItem value="most">Most first</ToggleGroupItem>
-          <ToggleGroupItem value="oldest">Oldest first</ToggleGroupItem>
-        </ToggleGroup>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {open.button}
+          <ToggleGroup type="single" variant="outline" size="sm" value={order} onValueChange={(v) => v && d.update({ order: v as Order })} aria-label="Order">
+            <ToggleGroupItem value="most">Most first</ToggleGroupItem>
+            <ToggleGroupItem value="oldest">Oldest first</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        {open.note}
         {!p || p.data === null ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch this list.</p>
           : p.data.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting.</p>
           : (
-            <>
-            <SelectionBar sel={sel}><OpenSelected sel={sel} url={link} /></SelectionBar>
             <div className="overflow-x-auto rounded-md border">
               <Table>
                 <TableHeader>
@@ -62,7 +65,6 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                 </TableBody>
               </Table>
             </div>
-            </>
           )}
       </CardContent>
     </Card>

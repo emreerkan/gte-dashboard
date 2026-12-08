@@ -1,6 +1,6 @@
 import { Check, MessageSquare, Undo2 } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { countLabel, useOpenSelected } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,6 +21,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
   const sel = useSelection([...waitingIds, ...doneIds], d.ui.locale)
   const pickedWaiting = split?.waiting.filter((r) => sel.selected.has(r.link)) ?? []
   const pickedDone = split?.done.filter((r) => sel.selected.has(r.link)) ?? []
+  const open = useOpenSelected(sel, (id) => id)
   const bulk = (items: Request[], done: boolean) => {
     d.setRequestsDone(items.map((r) => ({ link: r.link, comments: r.comments })), done)
     sel.clear()
@@ -42,11 +43,14 @@ export function RequestsView({ d }: { d: Dashboard }) {
           : split.waiting.length + split.done.length === 0 ? <p className="text-sm text-muted-foreground">No open requests.</p>
           : (
             <div className="flex flex-col gap-6">
-              <SelectionBar sel={sel}>
-                <Button size="sm" variant="outline" disabled={pickedWaiting.length === 0} onClick={() => bulk(pickedWaiting, true)}><Check aria-hidden="true" />Mark as done{pickedWaiting.length ? ` (${pickedWaiting.length})` : ''}</Button>
-                <Button size="sm" variant="outline" disabled={pickedDone.length === 0} onClick={() => bulk(pickedDone, false)}><Undo2 aria-hidden="true" />Mark as waiting{pickedDone.length ? ` (${pickedDone.length})` : ''}</Button>
-                <OpenSelected sel={sel} url={(id) => id} />
-              </SelectionBar>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Selected requests">
+                  <Button size="sm" variant="outline" disabled={pickedWaiting.length === 0} onClick={() => bulk(pickedWaiting, true)}><Check aria-hidden="true" />Mark as done{countLabel(pickedWaiting.length)}</Button>
+                  <Button size="sm" variant="outline" disabled={pickedDone.length === 0} onClick={() => bulk(pickedDone, false)}><Undo2 aria-hidden="true" />Mark as waiting{countLabel(pickedDone.length)}</Button>
+                  {open.button}
+                </div>
+                {open.note}
+              </div>
               <section aria-labelledby="req-waiting">
                 <SectionHead id="req-waiting" title="Waiting" ids={waitingIds} sel={sel} />
                 {split.waiting.length === 0

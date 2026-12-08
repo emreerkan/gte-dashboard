@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Clock, Eye, EyeOff, ListChecks, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { useOpenSelected } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -52,8 +52,8 @@ export function CoreView({ d }: { d: Dashboard }) {
   const rows = x ? sortRows(filterRows(editing ? x.shown : x.rows, ui.tab), sort.key, sort.dir) : []
   // Rows without a translation set have no page to open.
   const sel = useSelection(editing ? [] : rows.filter((r) => r.links).map((r) => r.path), ui.locale)
+  const open = useOpenSelected(sel, (path) => rows.find((r) => r.path === path)?.links?.set ?? null)
   if (!status || !x) return <Card><CardContent className="py-8 text-muted-foreground">Loading…</CardContent></Card>
-  const linkOf = (path: string) => rows.find((r) => r.path === path)?.links?.set ?? null
   const hiddenSet = new Set(d.hidden)
   const unknown = unknownNote(x.rows)
   const now = d.now()
@@ -80,6 +80,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             </TabsList>
           </Tabs>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {!editing && open.button}
             <Button size="sm" variant={editing ? 'default' : 'outline'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
               {editing ? <Check aria-hidden="true" /> : <ListChecks aria-hidden="true" />}
               {editing ? 'Done' : 'Edit my list'}
@@ -100,7 +101,7 @@ export function CoreView({ d }: { d: Dashboard }) {
           </p>
         )}
         {unknown && ui.tab !== 'all' && <p className="text-sm text-amber-700 dark:text-amber-400">{unknown}</p>}
-        <SelectionBar sel={sel}><OpenSelected sel={sel} url={linkOf} /></SelectionBar>
+        {open.note}
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>

@@ -1,6 +1,6 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { PanelStatus } from '@/components/panel-status'
-import { OpenSelected, SelectionBar } from '@/components/selection-bar'
+import { useOpenSelected } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -74,10 +74,14 @@ function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRo
     const r = shown.find((x) => x.slug === slug)
     return r ? projectLink(k, r) : null
   }
+  const open = useOpenSelected(sel, link)
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <SelectionBar sel={sel}><OpenSelected sel={sel} url={link} /></SelectionBar>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">{title}</h3>
+        {rows.length > 0 && open.button}
+      </div>
+      {open.note}
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">None.</p> : (
         <div className="overflow-x-auto rounded-md border">
           <Table>
