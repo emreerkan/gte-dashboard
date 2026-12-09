@@ -8,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { panelBlocked, projectLink, projectPath } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath, queueText } from '@/lib/logic'
 import type { Order, ProjectType } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -44,7 +44,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
             <ToggleGroupItem value="oldest">Oldest first</ToggleGroupItem>
           </ToggleGroup>
         </div>
-        <Busy on={blocked} className="space-y-4">
+        <Busy on={blocked} label={queueText(d.extras?.queue) ?? undefined} className="space-y-4">
         {open.note}
         {!p || p.data === null ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch this list.</p>
           : p.data.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting.</p>

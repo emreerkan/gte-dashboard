@@ -35,6 +35,7 @@ const FEED_MAX_PAGES = 3
 const MAX_REQUEST_PROJECTS = 8
 const HISTORY_DAYS = 90
 const LIST_MAX = 20
+const NEXT_MAX = 10
 const TYPES: ProjectType[] = ['plugins', 'themes']
 const ORDERS = { most: 'strings-waiting-and-fuzzy', oldest: 'strings-waiting-and-fuzzy-by-modified-date-asc' } as const
 type Order = keyof typeof ORDERS
@@ -51,7 +52,8 @@ export type RefreshResult = 'queued' | 'fresh' | 'paused' | 'busy' | 'unknown'
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
 /** `counts`: the 4 sub-projects of a plugin (waiting strings are often in a readme), one entry for a theme; empty when unknown. */
 export type RequestView = Request & { counts: RequestCounts[] }
-export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; change: { since: string; at90: number } | null }
+/** next: what to work on when near and waiting are both empty (see nextUp). */
+export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; next: StatRow[]; change: { since: string; at90: number } | null }
 export type ExtrasView = {
   /** listPending: the request list itself is loading (pending also covers the plugin counts, which can take minutes). */
   requests: (Panel<RequestView[]> & { listPending: boolean }) | null
@@ -329,6 +331,7 @@ export function createExtras(o: ExtrasOptions) {
         ...s,
         near: rows.filter((r) => r.percent >= 80 && r.percent < 90).sort((a, b) => a.untranslated - b.untranslated || b.installs - a.installs).slice(0, LIST_MAX),
         waiting: rows.filter((r) => r.waiting > 0).sort((a, b) => b.waiting - a.waiting).slice(0, LIST_MAX),
+        next: nextUp(rows, NEXT_MAX),
         change: base ? { since: base.day, at90: s.at90 - base.at90 } : null,
       }
     })
@@ -440,3 +443,16 @@ export function createExtras(o: ExtrasOptions) {
 }
 
 export type Extras = ReturnType<typeof createExtras>
+
+/** Strings to translate before a project reaches 90 % (the language pack line). */
+const toNinety = (r: StatRow) => Math.ceil(0.9 * (r.translated + r.untranslated + r.fuzzy)) - r.translated
+
+/**
+ * The next projects to work on: below 90 % first, by fewest strings to reach 90 % (a new
+ * language pack); then 90-99 %, by fewest untranslated strings (to 100 %).
+ */
+export function nextUp(rows: StatRow[], n: number): StatRow[] {
+  const below = rows.filter((r) => r.percent < 90).sort((a, b) => toNinety(a) - toNinety(b) || b.installs - a.installs)
+  const pack = rows.filter((r) => r.percent >= 90 && r.percent < 100).sort((a, b) => a.untranslated - b.untranslated || b.installs - a.installs)
+  return [...below, ...pack].slice(0, n)
+}

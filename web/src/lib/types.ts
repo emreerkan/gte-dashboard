@@ -23,7 +23,7 @@ export type Request = {
 }
 export type Card = ProjectRef & { name: string; waitingFuzzy: number; remaining: number; percent: number }
 export type StatRow = ProjectRef & { name: string; installs: number; percent: number; translated: number; untranslated: number; fuzzy: number; waiting: number }
-export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; change: { since: string; at90: number } | null }
+export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; next?: StatRow[]; change: { since: string; at90: number } | null }
 export type ProjectType = 'plugins' | 'themes'
 export type Order = 'most' | 'oldest'
 

@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { panelBlocked, projectLink, projectPath } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath, queueText } from '@/lib/logic'
 import type { ProjectType, StatRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -38,7 +38,7 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
       </CardHeader>
       <CardContent>
-        <Busy on={panelBlocked(p)} className="space-y-5">
+        <Busy on={panelBlocked(p)} label={queueText(d.extras?.queue) ?? undefined} className="space-y-5">
         {!t ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch the top 500.</p> : (
           <>
             <div className="grid grid-cols-3 gap-3">
@@ -51,8 +51,17 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
                 icon={t.change ? (t.change.at90 >= 0 ? <TrendingUp className="size-4 text-emerald-600" aria-hidden="true" /> : <TrendingDown className="size-4 text-red-600" aria-hidden="true" />) : null}
               />
             </div>
-            <RowTable title="Close to 90 % (fewest strings to go first)" rows={t.near} k={d.ui.locale!} cols={['%', 'Untranslated']} cells={(r) => [`${r.percent}%`, n(r.untranslated)]} />
-            <RowTable title="Waiting for review" rows={t.waiting} k={d.ui.locale!} cols={['Waiting', '%']} cells={(r) => [n(r.waiting), `${r.percent}%`]} />
+            {t.near.length === 0 && t.waiting.length === 0 && t.next && t.next.length > 0 ? (
+              <>
+                <p className="text-sm text-muted-foreground">No project is close to 90 %, and nothing waits for review.</p>
+                <RowTable title="Next to work on (below 90 %: fewest strings to 90 % first; then fewest to 100 %)" rows={t.next} k={d.ui.locale!} cols={['%', 'Untranslated']} cells={(r) => [`${r.percent}%`, n(r.untranslated)]} />
+              </>
+            ) : (
+              <>
+                <RowTable title="Close to 90 % (fewest strings to go first)" rows={t.near} k={d.ui.locale!} cols={['%', 'Untranslated']} cells={(r) => [`${r.percent}%`, n(r.untranslated)]} />
+                <RowTable title="Waiting for review" rows={t.waiting} k={d.ui.locale!} cols={['Waiting', '%']} cells={(r) => [n(r.waiting), `${r.percent}%`]} />
+              </>
+            )}
           </>
         )}
         </Busy>

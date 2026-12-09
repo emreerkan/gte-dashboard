@@ -14,7 +14,9 @@ one-click links into translate.wordpress.org.
   with the waiting / fuzzy counts of the plugin or theme it is about.
 - **Plugins and themes with waiting or fuzzy strings** (most first / oldest first) and
   the **top 500** summary: how many are at the language pack level (90 %), which are
-  close to it, which have suggestions waiting, and the change over 7 days.
+  close to it, which have suggestions waiting, and the change over 7 days. When both lists
+  are empty, it shows the next 10 to work on: below 90 % by fewest strings to reach 90 %,
+  then 90-99 % by fewest strings to 100 %.
 - Locale shortcuts (glossary, discussions, consistency, team page, …) and a list of
   editor tools.
 - A sidebar per section with counts; an overview with one card per section.
@@ -53,7 +55,8 @@ sidebar and above the projects table, and marks core data older than 15 minutes 
 While a core refresh runs, the rows that wait for it are lighter, but stay usable: a run can
 take half an hour, and a link always opens the live page. A panel (requests, plugin and theme
 queues, top 500) is dimmed and takes no clicks while it loads, as its list is about to change;
-Requests only while the request list loads, not while the plugin counts after it load.
+Requests only while the request list loads, not while the plugin counts after it load. The
+spinner shows the place in the shared queue and the time left.
 
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel

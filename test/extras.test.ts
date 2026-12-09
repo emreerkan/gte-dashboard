@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { HttpResult } from '../src/client.ts'
-import { createExtras, type ExtrasEntry } from '../src/extras.ts'
+import { createExtras, nextUp, type ExtrasEntry } from '../src/extras.ts'
 import { createGate } from '../src/gate.ts'
 import { createJsonMap } from '../src/store.ts'
 
@@ -310,4 +310,18 @@ test('a queue panel carries its page count', async () => {
   h.x.refresh('tr', 'waiting:plugins:most')
   await h.x.idle()
   assert.equal(h.x.view('tr')!.waiting.plugins.most.pages, 48)
+})
+
+test('nextUp: below 90 % by fewest strings to reach 90 %, then 90-99 % by fewest untranslated, at most n', () => {
+  const row = (slug: string, translated: number, untranslated: number, installs = 1) => ({ type: 'plugins' as const, slug, name: slug, installs, percent: Math.floor((100 * translated) / (translated + untranslated)), translated, untranslated, fuzzy: 0, waiting: 0 })
+  const rows = [
+    row('done', 100, 0),
+    row('big-gap', 10, 990), // 890 to 90 %
+    row('small-gap', 50, 50), // 40 to 90 %
+    row('pack-has', 95, 5),
+    row('pack-close', 99, 1),
+    row('mid-gap', 700, 300), // 200 to 90 %
+  ]
+  assert.deepEqual(nextUp(rows, 10).map((r) => r.slug), ['small-gap', 'mid-gap', 'big-gap', 'pack-close', 'pack-has'])
+  assert.deepEqual(nextUp(rows, 2).map((r) => r.slug), ['small-gap', 'mid-gap'])
 })
