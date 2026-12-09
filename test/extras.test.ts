@@ -30,14 +30,16 @@ function defaultRespond(url: string): HttpResult {
 function setup(respond: Respond = defaultRespond, extra: { maxQueue?: number; hold?: Promise<void>; requestCounts?: 'api' | 'page' } = {}) {
   let t = T0
   const urls: string[] = []
+  const raw: string[] = []
   const times: number[] = []
-  const get = async (url: string) => { urls.push(url); times.push(t); await (extra.hold ?? new Promise((r) => setImmediate(r))); return respond(url) }
+  // `urls` without the cache-busting `_=<time>` of the locale pages; `raw` as sent.
+  const get = async (sent: string) => { const url = sent.replace(/[?&]_=\d+$/, ''); raw.push(sent); urls.push(url); times.push(t); await (extra.hold ?? new Promise((r) => setImmediate(r))); return respond(url) }
   const opts = { now: () => t, log: () => {}, sleep: async (ms: number) => { t += ms }, gapMs: 10_000, maxQueue: extra.maxQueue }
   const tGate = createGate({ name: 'translate', ...opts })
   const mGate = createGate({ name: 'make', ...opts })
   const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
   const x = createExtras({ translate: { get, gate: tGate }, make: { get, gate: mGate }, map, locale: (k) => (k === 'tr' ? TR : k === 'de' ? DE : null), requestCounts: extra.requestCounts, ...opts })
-  return { x, urls, times, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
+  return { x, urls, raw, times, tGate, mGate, map, clock: { get: () => t, set: (v: number) => { t = v } } }
 }
 
 const ALL = ['requests', 'waiting:plugins:most', 'waiting:plugins:oldest', 'waiting:themes:most', 'waiting:themes:oldest', 'stats:plugins', 'stats:themes'] as const
@@ -336,4 +338,16 @@ test('force (owner): a panel younger than the minimum age is queued again', asyn
   assert.equal(h.urls.length, 2)
   assert.equal(h.x.refreshLocale('tr', { force: true }), 'queued')
   await h.x.idle()
+})
+
+test('locale pages bypass the edge cache: a _=<time> parameter on every page URL', async () => {
+  const h = setup(defaultRespond, { requestCounts: 'page' })
+  h.x.refresh('tr', 'waiting:plugins:most')
+  h.x.refresh('tr', 'stats:plugins')
+  h.x.refresh('tr', 'requests')
+  await h.x.idle()
+  const pages = h.raw.filter((u) => u.startsWith('https://translate.wordpress.org/locale/'))
+  assert.ok(pages.length >= 3, pages.join('\n'))
+  for (const u of pages) assert.match(u, /[?&]_=\d+$/, u)
+  assert.ok(pages.some((u) => u.includes('?filter=strings-waiting-and-fuzzy&_=')))
 })

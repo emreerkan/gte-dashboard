@@ -288,7 +288,8 @@ export function createExtras(o: ExtrasOptions) {
     return {
       id,
       run: async () => {
-        const body = await fetchText(o.translate, tr, id, url)
+        // translate.wordpress.org has a page cache (x-nc): without this, a refresh can save a minutes-old copy.
+        const body = await fetchText(o.translate, tr, id, `${url}${url.includes('?') ? '&' : '?'}_=${now()}`)
         if (body === false) return false
         if (body === null) return true
         const data = parsed(id, () => parse(body))
