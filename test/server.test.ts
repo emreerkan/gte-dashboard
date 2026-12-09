@@ -24,15 +24,15 @@ store.saveOk('wp/dev', parseAnswer(readFileSync('test/fixtures/wp-dev.json', 'ut
 const calls: string[] = []
 const refresher = {
   onPageView: () => { calls.push('view') },
-  refreshAll: () => { calls.push('all') },
-  refreshOne: (p: string) => { calls.push(`one:${p}`); return true },
+  refreshAll: (o?: { force?: boolean }) => { calls.push(o?.force ? 'all!' : 'all') },
+  refreshOne: (p: string, o?: { force?: boolean }) => { calls.push(`one${o?.force ? '!' : ''}:${p}`); return true },
   state: () => ({ running: false, queued: 0, pausedUntil: null, progress: null }),
   idle: async () => {},
 } as Refresher
 const extras = {
-  refresh: (k: string, src: string) => { calls.push(`extras:${k}:${src}`); return k === 'it' ? 'queued' : 'unknown' },
-  refreshLocale: (k: string) => { calls.push(`extras-all:${k}`); return k === 'it' ? 'queued' : 'unknown' },
-  view: (k: string) => (k === 'it' ? { requests: null } : null),
+  refresh: (k: string, src: string, o?: { force?: boolean }) => { calls.push(`extras${o?.force ? '!' : ''}:${k}:${src}`); return k === 'it' ? 'queued' : 'unknown' },
+  refreshLocale: (k: string, o?: { force?: boolean }) => { calls.push(`extras-all${o?.force ? '!' : ''}:${k}`); return k === 'it' ? 'queued' : 'unknown' },
+  view: (k: string) => (k === 'it' ? { requests: null, minAgeMs: 900_000 } : null),
   idle: async () => {},
 } as unknown as Extras
 
@@ -173,7 +173,7 @@ test('GET /api/extras reads only', async () => {
   const r = await req('GET', '/gte-dashboard/api/extras?locale=it')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(r.body), { requests: null, readOnly: false, stoppedAt: null })
+  assert.deepEqual(JSON.parse(r.body), { requests: null, minAgeMs: 900_000, readOnly: false, stoppedAt: null })
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=xx')).status, 404)
   assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=%3Cx%3E')).status, 404)
   assert.deepEqual(calls, [])
@@ -319,4 +319,40 @@ test('POST /api/extras/refresh accepts source=requests:feed', async () => {
   calls.length = 0
   assert.equal((await req('POST', '/gte-dashboard/api/extras/refresh?locale=it&source=requests:feed')).status, 202)
   assert.deepEqual(calls, ['extras:it:requests:feed'])
+})
+
+test('owner IPs: no row limit, no minimum ages; status and extras report 0 for them only', async () => {
+  const { createRowLimiter } = await import('../src/limiter.ts')
+  const t = 1_800_000_000_000
+  const rowLimiter = createRowLimiter({ now: () => t, pending: () => [] })
+  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher: { ...refresher, minAgeMs: 14_400_000, rowMinAgeMs: 900_000 } as Refresher, extras, rowLimiter, ownerIps: ['192.0.2.1'], now: () => t })
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
+  const p = (s.address() as AddressInfo).port
+  const call = (method: string, path: string, ip: string) => new Promise<{ status: number; body: any }>((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method, path: `/gte-dashboard${path}`, headers: { 'cf-connecting-ip': ip } }, (res) => {
+      let body = ''
+      res.on('data', (c) => (body += c))
+      res.on('end', () => resolve({ status: res.statusCode!, body: body ? JSON.parse(body) : null }))
+    })
+    r.on('error', reject)
+    r.end()
+  })
+  try {
+    calls.length = 0
+    for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/api/refresh?path=wp/dev', '192.0.2.1')).status, 202, `owner press ${i + 1}`)
+    await call('POST', '/api/refresh', '192.0.2.1')
+    await call('POST', '/api/extras/refresh?locale=it&source=stats:plugins', '192.0.2.1')
+    await call('POST', '/api/extras/refresh?locale=it&source=all', '192.0.2.1')
+    await call('POST', '/api/refresh', '203.0.113.7')
+    await call('POST', '/api/extras/refresh?locale=it&source=stats:plugins', '203.0.113.7')
+    assert.deepEqual(calls, [...Array(8).fill('one!:wp/dev'), 'all!', 'extras!:it:stats:plugins', 'extras-all!:it', 'all', 'extras:it:stats:plugins'])
+    const own = (await call('GET', '/api/status?locale=it', '192.0.2.1')).body
+    assert.deepEqual([own.minAgeMs, own.rowMinAgeMs, own.rowLimit], [0, 0, null])
+    const other = (await call('GET', '/api/status?locale=it', '203.0.113.7')).body
+    assert.deepEqual([other.minAgeMs, other.rowMinAgeMs], [14_400_000, 900_000])
+    assert.equal((await call('GET', '/api/extras?locale=it', '192.0.2.1')).body.minAgeMs, 0)
+    assert.equal((await call('GET', '/api/extras?locale=it', '203.0.113.7')).body.minAgeMs, 900_000)
+  } finally {
+    s.close()
+  }
 })

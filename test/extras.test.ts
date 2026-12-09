@@ -325,3 +325,15 @@ test('nextUp: below 90 % by fewest strings to reach 90 %, then 90-99 % by fewest
   assert.deepEqual(nextUp(rows, 10).map((r) => r.slug), ['small-gap', 'mid-gap', 'big-gap', 'pack-close', 'pack-has'])
   assert.deepEqual(nextUp(rows, 2).map((r) => r.slug), ['small-gap', 'mid-gap'])
 })
+
+test('force (owner): a panel younger than the minimum age is queued again', async () => {
+  const h = setup()
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'queued')
+  await h.x.idle()
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most'), 'fresh')
+  assert.equal(h.x.refresh('tr', 'waiting:plugins:most', { force: true }), 'queued')
+  await h.x.idle()
+  assert.equal(h.urls.length, 2)
+  assert.equal(h.x.refreshLocale('tr', { force: true }), 'queued')
+  await h.x.idle()
+})

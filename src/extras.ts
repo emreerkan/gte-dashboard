@@ -166,7 +166,7 @@ export function createExtras(o: ExtrasOptions) {
   const log = o.log ?? console.log
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const gapMs = o.gapMs ?? 10_000
-  const minAge = o.minAgeMs ?? EXTRAS_MIN_AGE
+  const minAgeDefault = o.minAgeMs ?? EXTRAS_MIN_AGE
   const countsFrom: RequestCountsSource = o.requestCounts ?? 'api'
   const runnerOpts = { now, log, sleep, maxQueue: o.maxQueue ?? MAX_QUEUE }
   const tr = createRunner(o.translate, runnerOpts, 'translate.wordpress.org')
@@ -277,10 +277,10 @@ export function createExtras(o: ExtrasOptions) {
       if (!p) continue
       if (countsFrom === 'page' && p.type === 'plugins') {
         const id = pageId(key, p.slug)
-        if (old(id, minAge)) tr.add(pageTask(id, `${LOCALE_BASE}${locale}/${localeSlug}/wp-plugins/${p.slug}/`, parseSubProjects))
+        if (old(id, minAgeDefault)) tr.add(pageTask(id, `${LOCALE_BASE}${locale}/${localeSlug}/wp-plugins/${p.slug}/`, parseSubProjects))
         continue
       }
-      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, minAge)) tr.add(projectTask(part.path))
+      for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, minAgeDefault)) tr.add(projectTask(part.path))
     }
   }
 
@@ -348,7 +348,9 @@ export function createExtras(o: ExtrasOptions) {
 
   return {
     /** A refresh button: queue exactly one panel's source, unless it is younger than minAge. */
-    refresh(key: string, source: Source): RefreshResult {
+    refresh(key: string, source: Source, opts: { force?: boolean } = {}): RefreshResult {
+      // force (owner IP): no minimum age.
+      const minAge = opts.force ? -1 : minAgeDefault
       const info = o.locale(key)
       if (!info) return 'unknown'
       const { locale, slug } = splitLocaleKey(key)
@@ -385,9 +387,9 @@ export function createExtras(o: ExtrasOptions) {
      * "Refresh locale data" button and the night run: queue every panel of one locale (each one
      * unless younger than minAge). 'queued' if any panel was queued.
      */
-    refreshLocale(key: string): RefreshResult {
+    refreshLocale(key: string, opts: { force?: boolean } = {}): RefreshResult {
       if (!o.locale(key)) return 'unknown'
-      const results = ALL_SOURCES.map((s) => this.refresh(key, s))
+      const results = ALL_SOURCES.map((s) => this.refresh(key, s, opts))
       return results.includes('queued') ? 'queued' : results.includes('busy') ? 'busy' : results.includes('paused') ? 'paused' : 'fresh'
     },
 
@@ -430,7 +432,7 @@ export function createExtras(o: ExtrasOptions) {
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
         pausedUntil: o.translate.gate.pausedUntil() ?? o.make.gate.pausedUntil(),
-        minAgeMs: minAge,
+        minAgeMs: minAgeDefault,
         queue: queuePlace(key),
       }
     },

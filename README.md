@@ -58,6 +58,10 @@ queues, top 500) is dimmed and takes no clicks while it loads, as its list is ab
 Requests only while the request list loads, not while the plugin counts after it load. The
 spinner shows the place in the shared queue and the time left.
 
+`OWNER_IPS` (comma-separated client IPs, as `clientIp` sees them) skips the row limit, the core
+lock (default view only; old branches keep 24 h) and the panel and row minimum ages, for the
+owner while developing. `CEILING` and `GAP_MS` still apply: those presses wait in the same queue.
+
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel
 refresh button in the last 7 days. Opening the page does not count, and the night run does

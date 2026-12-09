@@ -26,6 +26,8 @@ export type ServerDeps = {
   stoppedAt?: () => number | null
   /** Row refresh buttons per client IP; without it, row presses are not limited. */
   rowLimiter?: RowLimiter
+  /** Client IPs that skip the row limit and every minimum age (the owner, while developing). */
+  ownerIps?: string[]
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -106,6 +108,8 @@ export function createServer(d: ServerDeps): http.Server {
   const now = d.now ?? Date.now
   const stoppedAt = () => d.stoppedAt?.() ?? null
   const readOnly = () => Boolean(d.readOnly) || stoppedAt() !== null
+  const owners = new Set(d.ownerIps ?? [])
+  const isOwner = (req: http.IncomingMessage) => owners.size > 0 && owners.has(clientIp(req))
   const files = loadStatic(d.publicDir)
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
@@ -133,7 +137,8 @@ export function createServer(d: ServerDeps): http.Server {
       const key = url.searchParams.get('locale') ?? ''
       if (!LOCALE_KEY_RE.test(key)) return json(res, 404, { error: 'unknown locale' })
       const status = buildStatus(key, d.projects(), d.store, d.refresher.state(), now())
-      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: readOnly(), stoppedAt: stoppedAt(), minAgeMs: d.refresher.minAgeMs ?? null, rowMinAgeMs: d.refresher.rowMinAgeMs ?? null, rowLimit: d.rowLimiter?.state(clientIp(req)) ?? null }) : json(res, 404, { error: 'unknown locale' })
+      const own = isOwner(req)
+      return status ? json(res, 200, { ...status, autoRefresh: Boolean(d.autoRefresh), readOnly: readOnly(), stoppedAt: stoppedAt(), minAgeMs: own ? 0 : d.refresher.minAgeMs ?? null, rowMinAgeMs: own ? 0 : d.refresher.rowMinAgeMs ?? null, rowLimit: own ? null : d.rowLimiter?.state(clientIp(req)) ?? null }) : json(res, 404, { error: 'unknown locale' })
     }
     // The page sends this only after a person interacts with it, so bots that only load the
     // page (or poll /api/status) never cause upstream requests.
@@ -149,7 +154,8 @@ export function createServer(d: ServerDeps): http.Server {
       const source = url.searchParams.get('source') ?? ''
       const ok = LOCALE_KEY_RE.test(key) && SOURCE_RE.test(source)
       // `all`: the "Refresh locale data" button, every panel of the locale.
-      const result = !ok ? 'unknown' : source === 'all' ? d.extras.refreshLocale(key) : d.extras.refresh(key, source as Source)
+      const force = { force: isOwner(req) }
+      const result = !ok ? 'unknown' : source === 'all' ? d.extras.refreshLocale(key, force) : d.extras.refresh(key, source as Source, force)
       if (result === 'unknown') return json(res, 404, { error: 'unknown locale or source' })
       d.onActivity?.(key)
       return json(res, 202, { result })
@@ -157,16 +163,17 @@ export function createServer(d: ServerDeps): http.Server {
     if (req.method === 'GET' && path === '/api/extras') {
       const key = url.searchParams.get('locale') ?? ''
       const v = LOCALE_KEY_RE.test(key) ? d.extras.view(key) : null
-      return v ? json(res, 200, { ...v, readOnly: readOnly(), stoppedAt: stoppedAt() }) : json(res, 404, { error: 'unknown locale' })
+      return v ? json(res, 200, { ...v, ...(isOwner(req) ? { minAgeMs: 0 } : {}), readOnly: readOnly(), stoppedAt: stoppedAt() }) : json(res, 404, { error: 'unknown locale' })
     }
     if (req.method === 'POST' && path === '/api/refresh') {
       const p = url.searchParams.get('path')
       if (p === null) {
-        d.refresher.refreshAll()
+        d.refresher.refreshAll({ force: isOwner(req) })
         return json(res, 202, { queued: true })
       }
       if (!d.projects().some((x) => x.path === p)) return json(res, 404, { error: 'unknown project' })
       const ip = clientIp(req)
+      if (isOwner(req)) return json(res, 202, { queued: d.refresher.refreshOne(p, { force: true }), rowLimit: null })
       if (d.rowLimiter && !d.rowLimiter.allowed(ip)) return json(res, 429, { error: 'wait', rowLimit: d.rowLimiter.state(ip) })
       const queued = d.refresher.refreshOne(p)
       if (queued) d.rowLimiter?.press(ip, p)

@@ -159,16 +159,17 @@ export function createRefresher(o: RefresherOptions) {
       enqueueStale(Math.max(MAX_AGE_MS, minAge), Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), false)
     },
     /** Refresh-all button: projects older than minAgeMs (old branches: OLD_BRANCH_MAX_AGE), bypassing the edge cache. */
-    refreshAll(): void {
-      enqueueStale(minAge, Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), true)
+    refreshAll(o: { force?: boolean } = {}): void {
+      // force (owner IP): no core lock for the default view; old branches keep their 24 h.
+      enqueueStale(o.force ? -1 : minAge, Math.max(OLD_BRANCH_MAX_AGE_MS, minAge), true)
     },
     /** Night run: every project older than minAgeMs, old branches too, bypassing the edge cache. */
     refreshEverything(): void {
       enqueueStale(minAge, minAge, true)
     },
     /** Row refresh button: put one project at the front if older than rowMinAgeMs. */
-    refreshOne(path: string): boolean {
-      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, rowMinAge)) return false
+    refreshOne(path: string, opts: { force?: boolean } = {}): boolean {
+      if (paused() || !o.projects().some((p) => p.path === path) || !olderThan(path, opts.force ? -1 : rowMinAge)) return false
       if (path === current) return true
       bust.add(path)
       const i = queue.indexOf(path)
