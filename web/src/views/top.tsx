@@ -53,8 +53,8 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
             </div>
             {t.near.length === 0 && t.waiting.length === 0 && t.next && t.next.length > 0 ? (
               <>
-                <p className="text-sm text-muted-foreground">No project is close to 90 %, and nothing waits for review.</p>
-                <RowTable title="Next to work on (below 90 %: fewest strings to 90 % first; then fewest to 100 %)" rows={t.next} k={d.ui.locale!} cols={['%', 'Untranslated']} cells={(r) => [`${r.percent}%`, n(r.untranslated)]} />
+                <RowTable title="Next to work on" rows={t.next} k={d.ui.locale!} cols={['%', 'Untranslated']} cells={(r) => [`${r.percent}%`, n(r.untranslated)]}
+                  note="No project is close to 90 %, and nothing waits for review. Order: below 90 %, fewest strings to 90 % first; then fewest strings to 100 %." />
               </>
             ) : (
               <>
@@ -80,7 +80,7 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub: 
   )
 }
 
-function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRow[]; k: string; cols: [string, string]; cells: (r: StatRow) => [string, string] }) {
+function RowTable({ title, rows, k, cols, cells, note }: { title: string; rows: StatRow[]; k: string; cols: [string, string]; cells: (r: StatRow) => [string, string]; note?: string }) {
   const shown = rows.slice(0, 10)
   const sel = useSelection(shown.map((r) => r.slug), k)
   const link = (slug: string) => {
@@ -122,6 +122,7 @@ function RowTable({ title, rows, k, cols, cells }: { title: string; rows: StatRo
           </Table>
         </div>
       )}
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
     </div>
   )
 }
