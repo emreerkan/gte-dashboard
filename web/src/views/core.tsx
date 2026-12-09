@@ -12,7 +12,8 @@ import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
 import { derive } from '@/lib/derive'
-import { durationText, filterRows, formatAge, formatEta, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
+import { durationText, filterRows, formatAge, formatEta, rowLimitState, sortRows, unknownNote, type SortKey, type Tab, panelSource } from '@/lib/logic'
+import { SourceLink } from '@/components/source-link'
 import type { Row } from '@/lib/types'
 
 /** Older servers do not send their core lock. */
@@ -67,7 +68,7 @@ export function CoreView({ d }: { d: Dashboard }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Projects</CardTitle>
+        <CardTitle><SourceLink href={ui.locale ? panelSource(ui.locale, { kind: 'core' }) : null}>Projects</SourceLink></CardTitle>
         <CardDescription>WordPress core (development and release branches), meta and app projects. From the translate.wordpress.org API{d.readOnly ? '; read-only for now, so this is the last saved data.' : '; refresh with Refresh core data in the sidebar, or the button on a row for a project older than 15 minutes (5 row refreshes per person, then a short wait).'}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { panelBlocked, projectLink, projectPath, queueText } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath, queueText, panelSource } from '@/lib/logic'
+import { SourceLink } from '@/components/source-link'
 import type { ProjectType, StatRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -33,7 +34,7 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Top 500 {type}</CardTitle>
+        <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'top', type })}>Top 500 {type}</SourceLink></CardTitle>
         <CardDescription>By active installations.</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
       </CardHeader>

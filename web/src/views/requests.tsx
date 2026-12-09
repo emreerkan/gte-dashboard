@@ -9,7 +9,8 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
-import { countLabel, formatAge, otherLocales, panelBlocked, projectPath, splitRequests } from '@/lib/logic'
+import { countLabel, formatAge, otherLocales, panelBlocked, projectPath, splitRequests, panelSource } from '@/lib/logic'
+import { SourceLink } from '@/components/source-link'
 import type { Request } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -31,7 +32,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Open requests</CardTitle>
+        <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'requests', wpLocale })}>Open requests</SourceLink></CardTitle>
         <CardDescription>
           Unresolved posts for <code>{wpLocale ?? d.ui.locale}</code> on the Polyglots site (PTE requests and review requests), with the status of the plugin or theme they name.
           {' '}Mark a request as done when you have handled it; the mark is kept in this browser only.

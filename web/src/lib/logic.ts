@@ -425,3 +425,22 @@ export function panelBlocked(p: { pending: boolean; listPending?: boolean } | nu
   if (!p) return false
   return p.listPending ?? p.pending
 }
+
+export type PanelRef =
+  | { kind: 'core' }
+  | { kind: 'requests'; wpLocale: string | null }
+  | { kind: 'waiting'; type: 'plugins' | 'themes'; order: 'most' | 'oldest' }
+  | { kind: 'top'; type: 'plugins' | 'themes' }
+
+const ORDER_FILTER = { most: 'strings-waiting-and-fuzzy', oldest: 'strings-waiting-and-fuzzy-by-modified-date-asc' } as const
+
+/** The page a panel shows data from, for its header link. Null: no such page (no request tag). */
+export function panelSource(key: string, p: PanelRef): string | null {
+  const base = `${T}/locale/${setPath(key)}/`
+  switch (p.kind) {
+    case 'core': return base
+    case 'requests': return p.wpLocale ? `${MAKE}/tag/${p.wpLocale}/?resolved=unresolved` : null
+    case 'waiting': return `${base}wp-${p.type}/?filter=${ORDER_FILTER[p.order]}`
+    case 'top': return `${base}stats/${p.type}/`
+  }
+}

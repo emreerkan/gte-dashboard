@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -422,4 +422,13 @@ test('panelBlocked: a loading panel blocks; requests only while the list loads, 
   assert.equal(panelBlocked(p({ pending: true })), true)
   assert.equal(panelBlocked(p({ pending: true, listPending: false })), false, 'only the plugin counts are loading')
   assert.equal(panelBlocked(p({ pending: true, listPending: true })), true)
+})
+
+test('panelSource: the page each panel shows data from', () => {
+  assert.equal(panelSource('tr', { kind: 'core' }), 'https://translate.wordpress.org/locale/tr/default/')
+  assert.equal(panelSource('de/formal', { kind: 'waiting', type: 'plugins', order: 'most' }), 'https://translate.wordpress.org/locale/de/formal/wp-plugins/?filter=strings-waiting-and-fuzzy')
+  assert.equal(panelSource('tr', { kind: 'waiting', type: 'themes', order: 'oldest' }), 'https://translate.wordpress.org/locale/tr/default/wp-themes/?filter=strings-waiting-and-fuzzy-by-modified-date-asc')
+  assert.equal(panelSource('tr', { kind: 'top', type: 'plugins' }), 'https://translate.wordpress.org/locale/tr/default/stats/plugins/')
+  assert.equal(panelSource('tr', { kind: 'requests', wpLocale: 'tr_TR' }), 'https://make.wordpress.org/polyglots/tag/tr_TR/?resolved=unresolved')
+  assert.equal(panelSource('tr', { kind: 'requests', wpLocale: null }), null)
 })
