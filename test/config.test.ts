@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [] })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], ownerKey: null })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -52,4 +52,9 @@ test('REQUEST_COUNTS: page by default, api only when set to api', () => {
 test('OWNER_IPS: a comma-separated list, blanks dropped', () => {
   assert.deepEqual(env({ OWNER_IPS: ' 192.0.2.1, 2001:db8::1 ,,' }).ownerIps, ['192.0.2.1', '2001:db8::1'])
   assert.deepEqual(env({}).ownerIps, [])
+})
+
+test('OWNER_DEV_KEY: the dev header value; empty means none', () => {
+  assert.equal(env({ OWNER_DEV_KEY: 'abc' }).ownerKey, 'abc')
+  assert.equal(env({ OWNER_DEV_KEY: '  ' }).ownerKey, null)
 })

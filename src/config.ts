@@ -41,7 +41,7 @@ export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
 export const PAUSE_STEPS_MS = [PAUSE_MS, 2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page'; ownerIps: string[] } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page'; ownerIps: string[]; ownerKey: string | null } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   // The public address (e.g. https://example.org/gte-dashboard): share preview image, User-Agent.
   // `1`: serve the saved data only. No request goes to wordpress.org, and the night run is off.
@@ -65,5 +65,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     requestCounts: e.REQUEST_COUNTS === 'api' ? 'api' : 'page',
     // Client IPs (comma-separated) that skip the row limit and every minimum age: the owner, while developing.
     ownerIps: (e.OWNER_IPS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+    // The owner IPs skip the limits only with the header `x-gte-dashboard-dev: <this>`; without it they see the site as everyone does.
+    ownerKey: e.OWNER_DEV_KEY?.trim() || null,
   }
 }

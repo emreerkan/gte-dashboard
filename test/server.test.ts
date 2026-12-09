@@ -325,11 +325,12 @@ test('owner IPs: no row limit, no minimum ages; status and extras report 0 for t
   const { createRowLimiter } = await import('../src/limiter.ts')
   const t = 1_800_000_000_000
   const rowLimiter = createRowLimiter({ now: () => t, pending: () => [] })
-  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher: { ...refresher, minAgeMs: 14_400_000, rowMinAgeMs: 900_000 } as Refresher, extras, rowLimiter, ownerIps: ['192.0.2.1'], now: () => t })
+  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher: { ...refresher, minAgeMs: 14_400_000, rowMinAgeMs: 900_000 } as Refresher, extras, rowLimiter, ownerIps: ['192.0.2.1'], ownerKey: 'k3y', now: () => t })
   await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
   const p = (s.address() as AddressInfo).port
-  const call = (method: string, path: string, ip: string) => new Promise<{ status: number; body: any }>((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port: p, method, path: `/gte-dashboard${path}`, headers: { 'cf-connecting-ip': ip } }, (res) => {
+  // The owner: the IP and the dev header with the key. Either one alone is a normal visitor.
+  const call = (method: string, path: string, ip: string, key: string | null = ip === '192.0.2.1' ? 'k3y' : null) => new Promise<{ status: number; body: any }>((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method, path: `/gte-dashboard${path}`, headers: { 'cf-connecting-ip': ip, ...(key === null ? {} : { 'x-gte-dashboard-dev': key }) } }, (res) => {
       let body = ''
       res.on('data', (c) => (body += c))
       res.on('end', () => resolve({ status: res.statusCode!, body: body ? JSON.parse(body) : null }))
@@ -352,6 +353,9 @@ test('owner IPs: no row limit, no minimum ages; status and extras report 0 for t
     assert.deepEqual([other.minAgeMs, other.rowMinAgeMs], [14_400_000, 900_000])
     assert.equal((await call('GET', '/api/extras?locale=it', '192.0.2.1')).body.minAgeMs, 0)
     assert.equal((await call('GET', '/api/extras?locale=it', '203.0.113.7')).body.minAgeMs, 900_000)
+    assert.equal((await call('GET', '/api/status?locale=it', '192.0.2.1', null)).body.minAgeMs, 14_400_000, 'owner IP without the header')
+    assert.equal((await call('GET', '/api/status?locale=it', '192.0.2.1', 'wrong')).body.minAgeMs, 14_400_000, 'owner IP with a wrong key')
+    assert.equal((await call('GET', '/api/status?locale=it', '203.0.113.7', 'k3y')).body.minAgeMs, 14_400_000, 'the key from another IP')
   } finally {
     s.close()
   }

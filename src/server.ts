@@ -28,6 +28,8 @@ export type ServerDeps = {
   rowLimiter?: RowLimiter
   /** Client IPs that skip the row limit and every minimum age (the owner, while developing). */
   ownerIps?: string[]
+  /** The value of the `x-gte-dashboard-dev` header that an owner IP must also send. Null: nobody skips the limits. */
+  ownerKey?: string | null
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -109,7 +111,7 @@ export function createServer(d: ServerDeps): http.Server {
   const stoppedAt = () => d.stoppedAt?.() ?? null
   const readOnly = () => Boolean(d.readOnly) || stoppedAt() !== null
   const owners = new Set(d.ownerIps ?? [])
-  const isOwner = (req: http.IncomingMessage) => owners.size > 0 && owners.has(clientIp(req))
+  const isOwner = (req: http.IncomingMessage) => Boolean(d.ownerKey) && req.headers['x-gte-dashboard-dev'] === d.ownerKey && owners.has(clientIp(req))
   const files = loadStatic(d.publicDir)
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))

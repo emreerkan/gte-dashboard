@@ -58,9 +58,13 @@ queues, top 500) is dimmed and takes no clicks while it loads, as its list is ab
 Requests only while the request list loads, not while the plugin counts after it load. The
 spinner shows the place in the shared queue and the time left.
 
-`OWNER_IPS` (comma-separated client IPs, as `clientIp` sees them) skips the row limit, the core
-lock (default view only; old branches keep 24 h) and the panel and row minimum ages, for the
-owner while developing. `CEILING` and `GAP_MS` still apply: those presses wait in the same queue.
+`OWNER_IPS` (comma-separated client IPs, as `clientIp` sees them) together with `OWNER_DEV_KEY`
+skips the row limit, the core lock (default view only; old branches keep 24 h) and the panel and
+row minimum ages, for the owner while developing. Both must match: a request from an owner IP
+skips the limits only with the header `x-gte-dashboard-dev: <OWNER_DEV_KEY>`; without it, the
+owner sees the site as everyone does. The page sends the header when this browser has
+`localStorage.setItem('gte-dashboard:dev', '<key>')`; `localStorage.removeItem('gte-dashboard:dev')`
+turns it off. `CEILING` and `GAP_MS` still apply: those presses wait in the same queue.
 
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel
