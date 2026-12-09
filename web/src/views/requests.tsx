@@ -1,4 +1,5 @@
 import { Check, MessageSquare, Undo2 } from 'lucide-react'
+import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +9,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
-import { countLabel, formatAge, otherLocales, projectPath, splitRequests } from '@/lib/logic'
+import { countLabel, formatAge, otherLocales, panelBlocked, projectPath, splitRequests } from '@/lib/logic'
 import type { Request } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -38,6 +39,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel('requests')} /></CardAction>
       </CardHeader>
       <CardContent>
+        <Busy on={panelBlocked(p)} label="Loading the request list…">
         {!d.extras ? <p className="text-sm text-muted-foreground">Loading…</p>
           : p === null ? <p className="text-sm text-muted-foreground">This locale has no WordPress locale code, so it has no request tag.</p>
           : !split ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch the open requests.</p>
@@ -67,6 +69,7 @@ export function RequestsView({ d }: { d: Dashboard }) {
               )}
             </div>
           )}
+        </Busy>
       </CardContent>
     </Card>
   )

@@ -28,7 +28,8 @@ export type ProjectType = 'plugins' | 'themes'
 export type Order = 'most' | 'oldest'
 
 export type Extras = {
-  requests: Panel<Request[]> | null
+  /** listPending: the request list itself is loading; pending also covers the plugin counts. Older servers do not send it. */
+  requests: (Panel<Request[]> & { listPending?: boolean }) | null
   waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages?: number | null }>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null

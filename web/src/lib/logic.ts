@@ -419,3 +419,9 @@ export function rangeIds(ids: string[], anchor: string | null, id: string): stri
   if (a < 0 || b < 0) return [id]
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1)
 }
+
+/** A panel blocks its rows while it loads, so nobody clicks a list that is about to change. Requests block only while the list loads: the plugin counts after it can take minutes. */
+export function panelBlocked(p: { pending: boolean; listPending?: boolean } | null): boolean {
+  if (!p) return false
+  return p.listPending ?? p.pending
+}

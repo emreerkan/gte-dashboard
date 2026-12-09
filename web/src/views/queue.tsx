@@ -1,3 +1,4 @@
+import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { projectLink, projectPath } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath } from '@/lib/logic'
 import type { Order, ProjectType } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -30,7 +31,8 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
         <CardDescription>The first page of the locale's {type} list on translate.wordpress.org.</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent>
+        <Busy on={panelBlocked(p)} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {open.button}
@@ -70,6 +72,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
               </Table>
             </div>
           )}
+        </Busy>
       </CardContent>
     </Card>
   )

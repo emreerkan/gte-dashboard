@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Progress } from '@/components/ui/progress'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,7 +12,7 @@ import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection, type Selection } from '@/hooks/use-selection'
 import { derive } from '@/lib/derive'
-import { durationText, filterRows, formatAge, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
+import { durationText, filterRows, formatAge, formatEta, rowLimitState, sortRows, unknownNote, type SortKey, type Tab } from '@/lib/logic'
 import type { Row } from '@/lib/types'
 
 /** Older servers do not send their core lock. */
@@ -104,6 +105,16 @@ export function CoreView({ d }: { d: Dashboard }) {
         )}
         {unknown && ui.tab !== 'all' && <p className="text-sm text-amber-700 dark:text-amber-400">{unknown}</p>}
         {open.note}
+        {status.progress && !paused && (
+          <div className="grid gap-1.5 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm" role="status" aria-live="polite">
+            <p className="flex items-center gap-2">
+              <RefreshCw className="size-4 animate-spin text-primary" aria-hidden="true" />
+              <span><span className="font-medium">Refreshing core data:</span> {status.progress.done} of {status.progress.total} · {formatEta(status.progress.etaMs)}</span>
+            </p>
+            <Progress value={(100 * status.progress.done) / Math.max(1, status.progress.total)} aria-label="Core data refresh" />
+            <p className="text-muted-foreground">Lighter rows wait for their update. Their numbers can be old, but their links open the live pages.</p>
+          </div>
+        )}
         <div className="overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
@@ -144,7 +155,7 @@ function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit,
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= minAgeMs
   const picked = sel?.selected.has(r.path) ?? false
   return (
-    <TableRow className={edit?.hidden ? 'opacity-50' : undefined} data-state={picked ? 'selected' : undefined}>
+    <TableRow className={edit?.hidden ? 'opacity-50' : r.refresh === 'queued' ? 'opacity-60' : undefined} data-state={picked ? 'selected' : undefined}>
       {sel && (
         <TableCell className="w-10">
           <RowCheckbox sel={sel} id={r.path} label={`Select ${r.label}`} disabled={!r.links} />

@@ -1,4 +1,5 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
+import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { projectLink, projectPath } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath } from '@/lib/logic'
 import type { ProjectType, StatRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -36,7 +37,8 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
         <CardDescription>By active installations.</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent>
+        <Busy on={panelBlocked(p)} className="space-y-5">
         {!t ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch the top 500.</p> : (
           <>
             <div className="grid grid-cols-3 gap-3">
@@ -53,6 +55,7 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
             <RowTable title="Waiting for review" rows={t.waiting} k={d.ui.locale!} cols={['Waiting', '%']} cells={(r) => [n(r.waiting), `${r.percent}%`]} />
           </>
         )}
+        </Busy>
       </CardContent>
     </Card>
   )

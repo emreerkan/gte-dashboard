@@ -48,8 +48,12 @@ the core lock holds, the page disables Refresh core data and shows when it opens
 requests to translate.wordpress.org together stay under 25 in any 5 minutes (`CEILING`). The default view goes first. The server refreshes in the background
 through one serial queue: one request at a time, at least 10 s apart (`GAP_MS`), with a
 cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
-data for everyone. The page shows the progress and an estimate of the time left, and marks
-core data older than 15 minutes as "Old".
+data for everyone. The page shows the progress and an estimate of the time left, in the
+sidebar and above the projects table, and marks core data older than 15 minutes as "Old".
+While a core refresh runs, the rows that wait for it are lighter, but stay usable: a run can
+take half an hour, and a link always opens the live page. A panel (requests, plugin and theme
+queues, top 500) is dimmed and takes no clicks while it loads, as its list is about to change;
+Requests only while the request list loads, not while the plugin counts after it load.
 
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel

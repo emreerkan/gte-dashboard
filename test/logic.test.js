@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -413,4 +413,13 @@ test('rangeIds: the rows from the anchor to the clicked row, in either direction
   assert.deepEqual(rangeIds(ids, 'c', 'c'), ['c'])
   assert.deepEqual(rangeIds(ids, null, 'c'), ['c'], 'no anchor: the clicked row only')
   assert.deepEqual(rangeIds(ids, 'gone', 'c'), ['c'], 'anchor no longer shown: the clicked row only')
+})
+
+test('panelBlocked: a loading panel blocks; requests only while the list loads, not the plugin counts', () => {
+  const p = (o) => ({ data: [], fetchedAt: 1, error: null, maxAge: 1, pending: false, ...o })
+  assert.equal(panelBlocked(null), false)
+  assert.equal(panelBlocked(p({})), false)
+  assert.equal(panelBlocked(p({ pending: true })), true)
+  assert.equal(panelBlocked(p({ pending: true, listPending: false })), false, 'only the plugin counts are loading')
+  assert.equal(panelBlocked(p({ pending: true, listPending: true })), true)
 })

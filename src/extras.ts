@@ -53,7 +53,8 @@ export type RequestCounts = { label: string; percent: number; waiting: number; f
 export type RequestView = Request & { counts: RequestCounts[] }
 export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; change: { since: string; at90: number } | null }
 export type ExtrasView = {
-  requests: Panel<RequestView[]> | null
+  /** listPending: the request list itself is loading (pending also covers the plugin counts, which can take minutes). */
+  requests: (Panel<RequestView[]> & { listPending: boolean }) | null
   /** `pages`: the queue's page count (24 projects per page); null until loaded. */
   waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages: number | null }>>
   top: Record<ProjectType, Panel<TopSummary>>
@@ -421,7 +422,7 @@ export function createExtras(o: ExtrasOptions) {
       const reqId = `requests:${info.wpLocale}`
       return {
         requests: info.wpLocale
-          ? panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:') || tr.busy(`projpage:${key}:`), (rs) => rs.map((r) => ({ ...r, counts: counts(r) })))
+          ? { ...panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:') || tr.busy(`projpage:${key}:`), (rs) => rs.map((r) => ({ ...r, counts: counts(r) }))), listPending: mk.has(reqId) }
           : null,
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
