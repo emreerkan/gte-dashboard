@@ -1,6 +1,6 @@
-import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy } from 'lucide-react'
+import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { FavoriteStar, LocalePicker, localeLabel } from '@/components/locale-picker'
+import { LocalePicker, localeLabel } from '@/components/locale-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
-import { CORE_MAX_AGE_MS, FAVORITES_MAX, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -50,22 +50,21 @@ export function AppSidebar({ d }: { d: Dashboard }) {
           <FileText className="size-5 text-primary" aria-hidden="true" />
           <span className="font-semibold">GTE dashboard</span>
         </a>
-        <div className="flex items-center gap-1">
-          <div className="min-w-0 flex-1">
-            <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} favorites={d.favorites} onToggleFavorite={d.toggleFavorite} />
-          </div>
-          {ui.locale && <FavoriteStar on={d.favorites.includes(ui.locale)} full={d.favorites.length >= FAVORITES_MAX} name={d.locales.find((l) => l.key === ui.locale)?.name ?? ui.locale} onToggle={() => d.toggleFavorite(ui.locale!)} className="size-8" />}
-        </div>
-        {d.favorites.length > 0 && (
-          <nav aria-label="Favorite locales" className="flex flex-wrap gap-1">
-            {d.favorites.map((k) => {
+        <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} />
+        {d.recent.length > 0 && (
+          <nav aria-label="Recent locales" className="flex flex-wrap gap-1">
+            {d.recent.map((k) => {
               const l = d.locales.find((x) => x.key === k)
               const on = k === ui.locale
               return (
-                <Button key={k} size="sm" variant={on ? 'default' : 'outline'} className="h-7 px-2 font-mono text-xs" aria-current={on ? 'true' : undefined} title={l ? localeLabel(l) : k}
-                  onClick={on ? undefined : go(() => d.update({ locale: k, view: ui.view }))}>
-                  {k}
-                </Button>
+                <span key={k} className={cn('inline-flex h-7 items-center rounded-md border text-xs', on ? 'border-primary bg-primary text-primary-foreground' : 'bg-background')}>
+                  <button type="button" className="h-full pl-2 pr-1 font-mono" aria-current={on ? 'true' : undefined} title={l ? localeLabel(l) : k} onClick={on ? undefined : go(() => d.update({ locale: k, view: ui.view }))}>
+                    {k}
+                  </button>
+                  <button type="button" className="inline-flex h-full items-center pr-1.5 pl-0.5 opacity-60 hover:opacity-100" aria-label={`Remove ${l?.name ?? k} from recent locales`} title="Remove from recent locales" onClick={() => d.removeRecentLocale(k)}>
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </span>
               )
             })}
           </nav>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { activePause, autoPanels, doneFor, favoritesFrom, toggleFavorite as toggleFav, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, autoPanels, doneFor, recentFrom, removeRecent, visitRecent, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -35,10 +35,13 @@ function readDone(): unknown {
 function writeDone(v: DoneMap): void {
   try { localStorage.setItem(DONE_KEY, JSON.stringify(v)) } catch { /* not kept */ }
 }
-/** Favorite locales (keys, in the order added); this browser only. */
-const FAV_KEY = 'gte-dashboard:favorites'
-function readFavs(): unknown {
-  try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? 'null') } catch { return null }
+/** Recent locales (chips for a quick switch); this browser only. */
+const RECENT_KEY = 'gte-dashboard:recent'
+function readRecent(): unknown {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? 'null') } catch { return null }
+}
+function writeRecent(v: unknown): void {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(v)) } catch { /* not kept */ }
 }
 function writeHidden(v: HiddenMap): void {
   try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(v)) } catch { /* not kept */ }
@@ -84,7 +87,7 @@ export function useDashboard() {
   const [skew, setSkew] = useState(0)
   const [hiddenAll, setHiddenAll] = useState<unknown>(readHidden)
   const [doneAll, setDoneAll] = useState<unknown>(readDone)
-  const [favsStored, setFavsStored] = useState<unknown>(readFavs)
+  const [recentStored, setRecentStored] = useState<unknown>(readRecent)
   const [, setTick] = useState(0)
 
   const statusReq = useRef(latestOnly())
@@ -238,7 +241,7 @@ export function useDashboard() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === HIDDEN_KEY) setHiddenAll(readHidden())
       if (e.key === DONE_KEY) setDoneAll(readDone())
-      if (e.key === FAV_KEY) setFavsStored(readFavs())
+      if (e.key === RECENT_KEY) setRecentStored(readRecent())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -254,14 +257,23 @@ export function useDashboard() {
     })
   }, [])
 
-  /** Star or unstar a locale. A 6th favorite is refused (the list stays as it is). */
-  const toggleFavorite = useCallback((key: string) => {
-    const prev = favoritesFrom(readFavs())
-    const next = toggleFav(prev, key)
-    if (next === prev) return
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(next)) } catch { /* not kept */ }
-    setFavsStored(next)
+  /** The × on a recent locale chip. */
+  const removeRecentLocale = useCallback((key: string) => {
+    const next = removeRecent(recentFrom(readRecent()), key)
+    writeRecent(next)
+    setRecentStored(next)
   }, [])
+
+  // A visit to an existing locale adds its chip (or updates its time; the chips never move).
+  const known = locales.some((l) => l.key === ui.locale)
+  useEffect(() => {
+    if (!ui.locale || !known) return
+    const next = visitRecent(recentFrom(readRecent()), ui.locale, Date.now())
+    writeRecent(next)
+    // The visit is written to localStorage (outside React); the state only mirrors it, once per locale change.
+    // eslint-disable-next-line react/set-state-in-effect
+    setRecentStored(next)
+  }, [ui.locale, known])
 
   /** Mark an open request done for this locale, or back to waiting. */
   const toggleRequest = useCallback((link: string, comments: number) => {
@@ -337,9 +349,9 @@ export function useDashboard() {
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
   const done = ui.locale ? doneFor(doneAll, ui.locale) : {}
   // Locales not loaded yet: keep every stored key, so nothing blinks out at start.
-  const favorites = favoritesFrom(favsStored, locales.length ? locales.map((l) => l.key) : undefined)
+  const recent = recentFrom(recentStored, locales.length ? locales.map((l) => l.key) : undefined).map((x) => x.key)
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, favorites, toggleFavorite, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

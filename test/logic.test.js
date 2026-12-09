@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, favoritesFrom, toggleFavorite, FAVORITES_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, recentFrom, visitRecent, removeRecent, RECENT_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -433,20 +433,23 @@ test('panelSource: the page each panel shows data from', () => {
   assert.equal(panelSource('tr', { kind: 'requests', wpLocale: null }), null)
 })
 
-test('favoritesFrom: a clean list of known locale keys, at most 5', () => {
-  assert.deepEqual(favoritesFrom(null), [])
-  assert.deepEqual(favoritesFrom({ tr: 1 }), [])
-  assert.deepEqual(favoritesFrom(['tr', 3, 'tr', 'de/formal', '']), ['tr', 'de/formal'])
-  assert.deepEqual(favoritesFrom(['a', 'b', 'c', 'd', 'e', 'f']), ['a', 'b', 'c', 'd', 'e'])
-  assert.deepEqual(favoritesFrom(['tr', 'gone'], ['tr', 'hi']), ['tr'], 'a locale that no longer exists is dropped')
+test('recentFrom: clean entries of known locales, at most 5', () => {
+  assert.deepEqual(recentFrom(null), [])
+  assert.deepEqual(recentFrom([{ key: 'tr', at: 1 }, { key: 'tr', at: 2 }, 'x', { key: '', at: 3 }, { key: 'hi' }]), [{ key: 'tr', at: 1 }])
+  assert.deepEqual(recentFrom([{ key: 'tr', at: 1 }, { key: 'gone', at: 2 }], ['tr']), [{ key: 'tr', at: 1 }])
+  assert.equal(recentFrom(Array.from({ length: 7 }, (_, i) => ({ key: `l${i}`, at: i }))).length, 5)
 })
 
-test('toggleFavorite: adds at the end, removes, and refuses a 6th', () => {
-  assert.equal(FAVORITES_MAX, 5)
-  assert.deepEqual(toggleFavorite([], 'tr'), ['tr'])
-  assert.deepEqual(toggleFavorite(['tr', 'hi'], 'de'), ['tr', 'hi', 'de'])
-  assert.deepEqual(toggleFavorite(['tr', 'hi', 'de'], 'hi'), ['tr', 'de'])
-  const full = ['a', 'b', 'c', 'd', 'e']
-  assert.equal(toggleFavorite(full, 'f'), full, 'full: unchanged')
-  assert.deepEqual(toggleFavorite(full, 'c'), ['a', 'b', 'd', 'e'])
+test('visitRecent: new locales go at the end; a visit never moves a chip; when full, the least recently used place is reused', () => {
+  assert.equal(RECENT_MAX, 5)
+  let r = []
+  for (const [k, t] of [['a', 1], ['b', 2], ['c', 3]]) r = visitRecent(r, k, t)
+  assert.deepEqual(r.map((x) => x.key), ['a', 'b', 'c'])
+  r = visitRecent(r, 'a', 4)
+  assert.deepEqual(r.map((x) => x.key), ['a', 'b', 'c'], 'a known locale keeps its place')
+  assert.equal(r[0].at, 4)
+  r = visitRecent(visitRecent(r, 'd', 5), 'e', 6)
+  r = visitRecent(r, 'f', 7)
+  assert.deepEqual(r.map((x) => x.key), ['a', 'f', 'c', 'd', 'e'], 'b (used at 2) gives its place to f')
+  assert.deepEqual(removeRecent(r, 'c').map((x) => x.key), ['a', 'f', 'd', 'e'])
 })
