@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, favoritesFrom, toggleFavorite, FAVORITES_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -431,4 +431,22 @@ test('panelSource: the page each panel shows data from', () => {
   assert.equal(panelSource('tr', { kind: 'top', type: 'plugins' }), 'https://translate.wordpress.org/locale/tr/default/stats/plugins/')
   assert.equal(panelSource('tr', { kind: 'requests', wpLocale: 'tr_TR' }), 'https://make.wordpress.org/polyglots/tag/tr_TR/?resolved=unresolved')
   assert.equal(panelSource('tr', { kind: 'requests', wpLocale: null }), null)
+})
+
+test('favoritesFrom: a clean list of known locale keys, at most 5', () => {
+  assert.deepEqual(favoritesFrom(null), [])
+  assert.deepEqual(favoritesFrom({ tr: 1 }), [])
+  assert.deepEqual(favoritesFrom(['tr', 3, 'tr', 'de/formal', '']), ['tr', 'de/formal'])
+  assert.deepEqual(favoritesFrom(['a', 'b', 'c', 'd', 'e', 'f']), ['a', 'b', 'c', 'd', 'e'])
+  assert.deepEqual(favoritesFrom(['tr', 'gone'], ['tr', 'hi']), ['tr'], 'a locale that no longer exists is dropped')
+})
+
+test('toggleFavorite: adds at the end, removes, and refuses a 6th', () => {
+  assert.equal(FAVORITES_MAX, 5)
+  assert.deepEqual(toggleFavorite([], 'tr'), ['tr'])
+  assert.deepEqual(toggleFavorite(['tr', 'hi'], 'de'), ['tr', 'hi', 'de'])
+  assert.deepEqual(toggleFavorite(['tr', 'hi', 'de'], 'hi'), ['tr', 'de'])
+  const full = ['a', 'b', 'c', 'd', 'e']
+  assert.equal(toggleFavorite(full, 'f'), full, 'full: unchanged')
+  assert.deepEqual(toggleFavorite(full, 'c'), ['a', 'b', 'd', 'e'])
 })

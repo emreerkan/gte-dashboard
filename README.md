@@ -29,6 +29,9 @@ one-click links into translate.wordpress.org.
   checkboxes and a select-all box; Shift-click sets every row since the last clicked one. **Copy names** copies the selected project paths, one per line (`wp-themes/astra`, `meta/forums`). **Open selected** opens the selected rows in new tabs, 0.5 s apart,
   25 per press; the browser must allow pop-ups for the site, and rows it blocked stay selected. On
   Requests, selected rows can also be marked as done or as waiting in one press.
+- **Favorite locales**: a star in the locale picker (and next to it for the current locale) adds a
+  locale to the favorites, at most 5, kept in this browser only. The favorites show as chips below
+  the picker and as the first group of the picker; a click switches locale and keeps the view.
 - The page opens the last locale used in this browser when the URL has none; the logo
   forgets it and goes back to the start page.
 - Light, dark or system colour theme; the choice is kept in the browser.

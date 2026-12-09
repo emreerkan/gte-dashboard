@@ -444,3 +444,21 @@ export function panelSource(key: string, p: PanelRef): string | null {
     case 'top': return `${base}stats/${p.type}/`
   }
 }
+
+/** Locale favorites: at most this many, in the order they were added. */
+export const FAVORITES_MAX = 5
+
+/** The stored favorites, cleaned: strings only, no repeats, at most FAVORITES_MAX; with `known`, only existing locales. */
+export function favoritesFrom(stored: unknown, known?: string[]): string[] {
+  if (!Array.isArray(stored)) return []
+  const ok = known ? new Set(known) : null
+  const out: string[] = []
+  for (const k of stored) if (typeof k === 'string' && k && !out.includes(k) && (!ok || ok.has(k))) out.push(k)
+  return out.slice(0, FAVORITES_MAX)
+}
+
+/** Adds the locale at the end, or removes it. A full list stays as it is (the same array). */
+export function toggleFavorite(list: string[], key: string): string[] {
+  if (list.includes(key)) return list.filter((k) => k !== key)
+  return list.length >= FAVORITES_MAX ? list : [...list, key]
+}

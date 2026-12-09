@@ -1,6 +1,6 @@
 import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { LocalePicker } from '@/components/locale-picker'
+import { FavoriteStar, LocalePicker, localeLabel } from '@/components/locale-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
-import { CORE_MAX_AGE_MS, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
+import { CORE_MAX_AGE_MS, FAVORITES_MAX, coreLock, coreOldest, durationText, formatAge, formatEta, localeRefresh, queueText } from '@/lib/logic'
 import { cn } from '@/lib/utils'
 
 type Item = { view: View; label: string; icon: ReactNode; badge?: string | null; alert?: boolean }
@@ -50,7 +50,26 @@ export function AppSidebar({ d }: { d: Dashboard }) {
           <FileText className="size-5 text-primary" aria-hidden="true" />
           <span className="font-semibold">GTE dashboard</span>
         </a>
-        <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} />
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} favorites={d.favorites} onToggleFavorite={d.toggleFavorite} />
+          </div>
+          {ui.locale && <FavoriteStar on={d.favorites.includes(ui.locale)} full={d.favorites.length >= FAVORITES_MAX} name={d.locales.find((l) => l.key === ui.locale)?.name ?? ui.locale} onToggle={() => d.toggleFavorite(ui.locale!)} className="size-8" />}
+        </div>
+        {d.favorites.length > 0 && (
+          <nav aria-label="Favorite locales" className="flex flex-wrap gap-1">
+            {d.favorites.map((k) => {
+              const l = d.locales.find((x) => x.key === k)
+              const on = k === ui.locale
+              return (
+                <Button key={k} size="sm" variant={on ? 'default' : 'outline'} className="h-7 px-2 font-mono text-xs" aria-current={on ? 'true' : undefined} title={l ? localeLabel(l) : k}
+                  onClick={on ? undefined : go(() => d.update({ locale: k, view: ui.view }))}>
+                  {k}
+                </Button>
+              )
+            })}
+          </nav>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

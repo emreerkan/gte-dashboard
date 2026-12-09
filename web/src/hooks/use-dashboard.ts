@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Source } from '@/lib/api'
-import { activePause, autoPanels, doneFor, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
+import { activePause, autoPanels, doneFor, favoritesFrom, toggleFavorite as toggleFav, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
 export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
@@ -34,6 +34,11 @@ function readDone(): unknown {
 }
 function writeDone(v: DoneMap): void {
   try { localStorage.setItem(DONE_KEY, JSON.stringify(v)) } catch { /* not kept */ }
+}
+/** Favorite locales (keys, in the order added); this browser only. */
+const FAV_KEY = 'gte-dashboard:favorites'
+function readFavs(): unknown {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? 'null') } catch { return null }
 }
 function writeHidden(v: HiddenMap): void {
   try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(v)) } catch { /* not kept */ }
@@ -79,6 +84,7 @@ export function useDashboard() {
   const [skew, setSkew] = useState(0)
   const [hiddenAll, setHiddenAll] = useState<unknown>(readHidden)
   const [doneAll, setDoneAll] = useState<unknown>(readDone)
+  const [favsStored, setFavsStored] = useState<unknown>(readFavs)
   const [, setTick] = useState(0)
 
   const statusReq = useRef(latestOnly())
@@ -232,6 +238,7 @@ export function useDashboard() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === HIDDEN_KEY) setHiddenAll(readHidden())
       if (e.key === DONE_KEY) setDoneAll(readDone())
+      if (e.key === FAV_KEY) setFavsStored(readFavs())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -245,6 +252,15 @@ export function useDashboard() {
       writeHidden(next)
       return next
     })
+  }, [])
+
+  /** Star or unstar a locale. A 6th favorite is refused (the list stays as it is). */
+  const toggleFavorite = useCallback((key: string) => {
+    const prev = favoritesFrom(readFavs())
+    const next = toggleFav(prev, key)
+    if (next === prev) return
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(next)) } catch { /* not kept */ }
+    setFavsStored(next)
   }, [])
 
   /** Mark an open request done for this locale, or back to waiting. */
@@ -320,8 +336,10 @@ export function useDashboard() {
 
   const hidden = ui.locale ? hiddenFor(hiddenAll, ui.locale) : []
   const done = ui.locale ? doneFor(doneAll, ui.locale) : {}
+  // Locales not loaded yet: keep every stored key, so nothing blinks out at start.
+  const favorites = favoritesFrom(favsStored, locales.length ? locales.map((l) => l.key) : undefined)
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, favorites, toggleFavorite, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {
