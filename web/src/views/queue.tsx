@@ -16,6 +16,7 @@ const n = (v: number) => v.toLocaleString('en')
 export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
   const order = d.ui.order
   const p = d.extras?.waiting[type][order] ?? null
+  const blocked = panelBlocked(p)
   const name = type === 'plugins' ? 'Plugins' : 'Themes'
   const cards = p?.data ?? []
   const sel = useSelection(cards.map((c) => c.slug), `${d.ui.locale}:${type}:${order}`)
@@ -31,10 +32,10 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
         <CardDescription>The first page of the locale's {type} list on translate.wordpress.org.</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
       </CardHeader>
-      <CardContent>
-        <Busy on={panelBlocked(p)} className="space-y-4">
+      <CardContent className="space-y-4">
+        {/* The order stays usable while this list loads: the other order is another list. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div inert={blocked} className={blocked ? 'flex flex-wrap items-center gap-2 opacity-40' : 'flex flex-wrap items-center gap-2'}>
             {open.button}
             <CopyNames sel={sel} name={(slug) => projectPath({ type, slug })} />
           </div>
@@ -43,6 +44,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
             <ToggleGroupItem value="oldest">Oldest first</ToggleGroupItem>
           </ToggleGroup>
         </div>
+        <Busy on={blocked} className="space-y-4">
         {open.note}
         {!p || p.data === null ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch this list.</p>
           : p.data.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting.</p>
