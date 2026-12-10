@@ -68,7 +68,7 @@ function Summary({ d, view, title, value, unit, detail, foot, alert }: { d: Dash
           <span className="text-sm font-normal text-muted-foreground">{unit}</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">{detail}</CardContent>
+      <CardContent className="flex-1 text-sm text-muted-foreground">{detail}</CardContent>
       <CardFooter className="justify-between text-xs text-muted-foreground">
         <span>{foot}</span>
         <button type="button" className="inline-flex items-center gap-1 text-primary" onClick={(e) => { e.stopPropagation(); d.update({ view }) }}>
