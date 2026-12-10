@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LocalePicker } from '@/components/locale-picker'
+import { ChangeStat } from '@/components/stat'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
@@ -51,9 +52,19 @@ export function OverviewView({ d }: { d: Dashboard }) {
       <Summary d={d} view="themes" title="Themes" value={x.themes ?? '–'} unit="with waiting or fuzzy strings"
         detail={queueDetail(x.themeTotals, 'Themes')} foot={age(extras?.waiting.themes.most.data ? extras.waiting.themes.most : extras?.waiting.themes[ui.order])} />
       <Summary d={d} view="top" title="Top 500 plugins" value={top?.plugins.data ? String(top.plugins.data.at90) : '–'} unit="at 90 % or more"
-        detail={top?.plugins.data ? `${top.plugins.data.near.length} close to 90 % · ${top.plugins.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'} foot={age(top?.plugins)} />
+        detail={top?.plugins.data ? (
+          <>
+            <p>{top.plugins.data.near.length} close to 90 % · {top.plugins.data.waiting.length} with waiting strings</p>
+            {top.plugins.data.change && <div className="mt-3"><ChangeStat change={top.plugins.data.change} /></div>}
+          </>
+        ) : 'Press Load on the Top 500 page'} foot={age(top?.plugins)} />
       <Summary d={d} view="top" title="Top 500 themes" value={top?.themes.data ? String(top.themes.data.at90) : '–'} unit="at 90 % or more"
-        detail={top?.themes.data ? `${top.themes.data.near.length} close to 90 % · ${top.themes.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'} foot={age(top?.themes)} />
+        detail={top?.themes.data ? (
+          <>
+            <p>{top.themes.data.near.length} close to 90 % · {top.themes.data.waiting.length} with waiting strings</p>
+            {top.themes.data.change && <div className="mt-3"><ChangeStat change={top.themes.data.change} /></div>}
+          </>
+        ) : 'Press Load on the Top 500 page'} foot={age(top?.themes)} />
     </div>
   )
 }

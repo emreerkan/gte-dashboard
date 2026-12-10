@@ -1,5 +1,5 @@
-import { TrendingDown, TrendingUp } from 'lucide-react'
 import { Busy } from '@/components/busy'
+import { ChangeStat, Stat } from '@/components/stat'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -45,12 +45,7 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
             <div className="grid grid-cols-3 gap-3">
               <Stat label="At 90 % or more" value={`${t.at90}`} sub={`of ${t.total}`} />
               <Stat label="At 100 %" value={`${t.at100}`} sub={`of ${t.total}`} />
-              <Stat
-                label="Change, 7 days"
-                value={t.change ? `${t.change.at90 >= 0 ? '+' : ''}${t.change.at90}` : '–'}
-                sub={t.change ? `since ${t.change.since}` : 'needs 7 days of data'}
-                icon={t.change ? (t.change.at90 >= 0 ? <TrendingUp className="size-4 text-emerald-600" aria-hidden="true" /> : <TrendingDown className="size-4 text-red-600" aria-hidden="true" />) : null}
-              />
+              <ChangeStat change={t.change} />
             </div>
             {t.near.length === 0 && t.waiting.length === 0 && t.next && t.next.length > 0 ? (
               <>
@@ -68,16 +63,6 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
         </Busy>
       </CardContent>
     </Card>
-  )
-}
-
-function Stat({ label, value, sub, icon }: { label: string; value: string; sub: string; icon?: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="flex items-center gap-1.5 text-2xl font-semibold tabular-nums">{value}{icon}</p>
-      <p className="text-xs text-muted-foreground">{sub}</p>
-    </div>
   )
 }
 
