@@ -44,7 +44,8 @@ export function stringTotals(rows: Strings[]): { waiting: number; fuzzy: number;
 /** Waiting/fuzzy and remaining strings of a plugin or theme list; exact only when every page is loaded. */
 export function queueTotals(p: QueuePanel | null): { waitingFuzzy: number; remaining: number; exact: boolean } | null {
   if (!p?.data) return null
-  const exact = p.pages != null && p.loaded != null && p.loaded >= p.pages
+  // The same rule as the count: exact when it has no '+'.
+  const exact = !(listCount(p.data.length, p.pages ?? null, p.loaded ?? 1) ?? '').endsWith('+')
   return { waitingFuzzy: p.data.reduce((n, c) => n + c.waitingFuzzy, 0), remaining: p.data.reduce((n, c) => n + c.remaining, 0), exact }
 }
 

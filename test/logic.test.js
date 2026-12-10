@@ -473,7 +473,10 @@ test('queueTotals: waiting/fuzzy and remaining of the cards; exact only when eve
   assert.equal(queueTotals(null), null)
   assert.deepEqual(queueTotals({ data: cards, pages: 2, loaded: 2 }), { waitingFuzzy: 5, remaining: 10, exact: true })
   assert.deepEqual(queueTotals({ data: cards, pages: 6, loaded: 1 }), { waitingFuzzy: 5, remaining: 10, exact: false })
-  assert.deepEqual(queueTotals({ data: cards, pages: null, loaded: null }), { waitingFuzzy: 5, remaining: 10, exact: false })
+  assert.deepEqual(queueTotals({ data: cards, pages: null, loaded: null }), { waitingFuzzy: 5, remaining: 10, exact: true }, 'saved before page counts: less than a full page')
+  assert.equal(queueTotals({ data: Array(24).fill(card(1, 1)), pages: null, loaded: null }).exact, false, 'a full page may have more')
+  assert.equal(queueTotals({ data: [], pages: 1, loaded: null }).exact, true, 'saved before loaded counts: one page is all')
+  assert.equal(queueTotals({ data: cards, pages: 3, loaded: null }).exact, false)
 })
 
 test('derive: the plugin count and totals come from Most first (all its pages), whatever the order', () => {
