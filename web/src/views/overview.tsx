@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LocalePicker } from '@/components/locale-picker'
 import { ChangeStat } from '@/components/stat'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
 import { derive } from '@/lib/derive'
 import { CORE_MAX_AGE_MS, coreOldest, formatAge } from '@/lib/logic'
@@ -52,24 +52,17 @@ export function OverviewView({ d }: { d: Dashboard }) {
       <Summary d={d} view="themes" title="Themes" value={x.themes ?? '–'} unit="with waiting or fuzzy strings"
         detail={queueDetail(x.themeTotals, 'Themes')} foot={age(extras?.waiting.themes.most.data ? extras.waiting.themes.most : extras?.waiting.themes[ui.order])} />
       <Summary d={d} view="top" title="Top 500 plugins" value={top?.plugins.data ? String(top.plugins.data.at90) : '–'} unit="at 90 % or more"
-        detail={top?.plugins.data ? (
-          <>
-            <p>{top.plugins.data.near.length} close to 90 % · {top.plugins.data.waiting.length} with waiting strings</p>
-            {top.plugins.data.change && <div className="mt-3"><ChangeStat change={top.plugins.data.change} /></div>}
-          </>
-        ) : 'Press Load on the Top 500 page'} foot={age(top?.plugins)} />
+        detail={top?.plugins.data ? `${top.plugins.data.near.length} close to 90 % · ${top.plugins.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'}
+        aside={top?.plugins.data?.change ? <ChangeStat compact change={top.plugins.data.change} /> : null} foot={age(top?.plugins)} />
       <Summary d={d} view="top" title="Top 500 themes" value={top?.themes.data ? String(top.themes.data.at90) : '–'} unit="at 90 % or more"
-        detail={top?.themes.data ? (
-          <>
-            <p>{top.themes.data.near.length} close to 90 % · {top.themes.data.waiting.length} with waiting strings</p>
-            {top.themes.data.change && <div className="mt-3"><ChangeStat change={top.themes.data.change} /></div>}
-          </>
-        ) : 'Press Load on the Top 500 page'} foot={age(top?.themes)} />
+        detail={top?.themes.data ? `${top.themes.data.near.length} close to 90 % · ${top.themes.data.waiting.length} with waiting strings` : 'Press Load on the Top 500 page'}
+        aside={top?.themes.data?.change ? <ChangeStat compact change={top.themes.data.change} /> : null} foot={age(top?.themes)} />
     </div>
   )
 }
 
-function Summary({ d, view, title, value, unit, detail, foot, alert }: { d: Dashboard; view: View; title: string; value: string; unit: string; detail: ReactNode; foot: string; alert?: boolean }) {
+/** `aside`: a small box at the top right of the card (the Top 500 change). */
+function Summary({ d, view, title, value, unit, detail, foot, alert, aside }: { d: Dashboard; view: View; title: string; value: string; unit: string; detail: ReactNode; foot: string; alert?: boolean; aside?: ReactNode }) {
   return (
     <Card className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => d.update({ view })}>
       <CardHeader>
@@ -78,6 +71,7 @@ function Summary({ d, view, title, value, unit, detail, foot, alert }: { d: Dash
           <span className={`text-3xl tabular-nums ${alert ? 'text-amber-700 dark:text-amber-400' : ''}`}>{value}</span>
           <span className="text-sm font-normal text-muted-foreground">{unit}</span>
         </CardTitle>
+        {aside && <CardAction>{aside}</CardAction>}
       </CardHeader>
       <CardContent className="flex-1 text-sm text-muted-foreground">{detail}</CardContent>
       <CardFooter className="justify-between text-xs text-muted-foreground">
