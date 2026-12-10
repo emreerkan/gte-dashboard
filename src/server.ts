@@ -26,10 +26,8 @@ export type ServerDeps = {
   stoppedAt?: () => number | null
   /** Row refresh buttons per client IP; without it, row presses are not limited. */
   rowLimiter?: RowLimiter
-  /** Client IPs that skip the row limit and every minimum age (the owner, while developing). */
+  /** Client IPs that skip the row limit and every minimum age (the owner, while developing), but only with dev mode on (`x-gte-dashboard-dev: 1`). */
   ownerIps?: string[]
-  /** The value of the `x-gte-dashboard-dev` header that an owner IP must also send. Null: nobody skips the limits. */
-  ownerKey?: string | null
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -111,7 +109,9 @@ export function createServer(d: ServerDeps): http.Server {
   const stoppedAt = () => d.stoppedAt?.() ?? null
   const readOnly = () => Boolean(d.readOnly) || stoppedAt() !== null
   const owners = new Set(d.ownerIps ?? [])
-  const isOwner = (req: http.IncomingMessage) => Boolean(d.ownerKey) && req.headers['x-gte-dashboard-dev'] === d.ownerKey && owners.has(clientIp(req))
+  const isOwnerIp = (req: http.IncomingMessage) => owners.has(clientIp(req))
+  // Dev mode is an on/off switch: without it, the owner sees the dashboard as everybody else does.
+  const isOwner = (req: http.IncomingMessage) => req.headers['x-gte-dashboard-dev'] === '1' && isOwnerIp(req)
   const files = loadStatic(d.publicDir)
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
@@ -128,6 +128,9 @@ export function createServer(d: ServerDeps): http.Server {
     if (d.basePath && path.startsWith(`${d.basePath}/`)) path = path.slice(d.basePath.length)
 
     const read = req.method === 'GET' || req.method === 'HEAD'
+    if (read && path === '/api/me') {
+      return json(res, 200, { ownerIp: isOwnerIp(req), dev: isOwner(req) })
+    }
     if (read && path === '/api/locales') {
       return json(res, 200, listLocales(d.projects(), d.store))
     }

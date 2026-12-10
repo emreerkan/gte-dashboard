@@ -351,7 +351,9 @@ export function useDashboard() {
   // Locales not loaded yet: keep every stored key, so nothing blinks out at start.
   const recent = recentFrom(recentStored, locales.length ? locales.map((l) => l.key) : undefined).map((x) => x.key)
 
-  return { ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  /** Load the locale data again now (Developer mode changed what the server sends). */
+  const reload = useCallback(() => { void loadStatus(); void loadExtras() }, [loadStatus, loadExtras])
+  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
 }
 
 function anyPending(x: Extras): boolean {

@@ -9,6 +9,8 @@ export type Row = RowLike & { stale: boolean; error: string | null; lastModified
 export type Progress = { done: number; total: number; etaMs: number }
 export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; progress: Progress | null; autoRefresh: boolean; readOnly?: boolean; stoppedAt?: number | null; minAgeMs?: number | null; rowMinAgeMs?: number | null; rowLimit?: { used: number; max: number; nextAt: number | null; pending: number } | null; rows: Row[] }
 
+export type Me = { ownerIp: boolean; dev: boolean }
+
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
 export type Request = {
