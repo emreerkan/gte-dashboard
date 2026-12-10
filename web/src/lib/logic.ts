@@ -475,3 +475,17 @@ export function visitRecent(list: RecentEntry[], key: string, now: number): Rece
 }
 
 export const removeRecent = (list: RecentEntry[], key: string): RecentEntry[] => list.filter((x) => x.key !== key)
+
+/** The description of a plugin or theme list: which of its pages the table shows (Most first follows up to 5). */
+export function queueScope(p: { pages?: number | null; loaded?: number | null; pending: boolean } | null, type: 'plugins' | 'themes', order: 'most' | 'oldest'): string {
+  const list = `the locale's ${type} list on translate.wordpress.org`
+  const pages = p?.pages ?? null
+  if (pages === null) return `The locale's ${type} list on translate.wordpress.org.`
+  if (pages <= 1) return `The locale's ${type} list on translate.wordpress.org (1 page).`
+  const loaded = p?.loaded ?? 1
+  if (loaded >= pages) return `All ${pages} pages of ${list}.`
+  const shown = loaded === 1 ? `Page 1 of ${pages} of ${list}.` : `Pages 1-${loaded} of ${pages} of ${list}.`
+  if (order === 'oldest') return `${shown} Oldest first reads only page 1; Most first reads up to 5 pages.`
+  if (pages > 5) return `${shown} Up to 5 pages are read in full.`
+  return p?.pending ? `${shown} Loading the next page…` : shown
+}

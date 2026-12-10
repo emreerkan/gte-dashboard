@@ -201,10 +201,10 @@ test('refreshLocale (night run) queues every panel of the locale', async () => {
 test('nightRoom: no pause, and room for one locale plus a reserve for people', () => {
   const h = setup()
   assert.equal(h.x.nightRoom(), true)
-  for (let i = 0; i < 40; i++) h.tGate.spend()
+  for (let i = 0; i < 32; i++) h.tGate.spend()
   assert.equal(h.x.nightRoom(), true)
   h.tGate.spend()
-  assert.equal(h.x.nightRoom(), false, '41 spent + 40 for a locale + 40 reserve > 120')
+  assert.equal(h.x.nightRoom(), false, '33 spent + 48 for a locale + 40 reserve > 120')
   h.clock.set(T0 + HOUR + 1)
   assert.equal(h.x.nightRoom(), true, 'spends older than 1 h do not count')
   h.mGate.pause(undefined)
@@ -350,4 +350,43 @@ test('locale pages bypass the edge cache: a _=<time> parameter on every page URL
   assert.ok(pages.length >= 3, pages.join('\n'))
   for (const u of pages) assert.match(u, /[?&]_=\d+$/, u)
   assert.ok(pages.some((u) => u.includes('?filter=strings-waiting-and-fuzzy&_=')))
+})
+
+// A synthetic queue page: one card per slug, and a paging block when there is more than one page.
+const cardsPage = (slugs: string[], pages = 1, type = 'plugins') =>
+  `<html><body>${slugs.map((s) => `<div class="project project-wp-${type} x"><div class="project-name"><h4><a href="/locale/tr/default/wp-${type}/${s}/">${s}</a></h4></div><div class="project-status-waiting"><span class="project-status-value">3</span></div><div class="project-status-remaining"><span class="project-status-value">10</span></div><div class="project-status-progress"><span class="project-status-value">50%</span></div></div>`).join('')}` +
+  (pages > 1 ? `<div class="paging">${Array.from({ length: pages - 1 }, (_, i) => `<a href="/locale/tr/default/wp-${type}/?filter=x&#38;page=${i + 2}">${i + 2}</a>`).join(' ')}</div>` : '') + '</body></html>'
+const pageOf = (url: string) => Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1)
+const MOST = 'https://translate.wordpress.org/locale/tr/default/wp-plugins/?filter=strings-waiting-and-fuzzy'
+
+test('Most first follows the pages up to 5: all cards, in order, duplicates dropped', async () => {
+  // Page 3 repeats p2b: the list moved between two requests.
+  const pages: Record<number, string[]> = { 1: ['p1a', 'p1b'], 2: ['p2a', 'p2b'], 3: ['p2b', 'p3a'] }
+  const h = setup((url) => (url.includes('wp-plugins/?filter') ? ok(cardsPage(pages[pageOf(url)], 3)) : defaultRespond(url)))
+  h.x.refresh('tr', 'waiting:plugins:most')
+  assert.equal(h.x.view('tr')!.waiting.plugins.most.listPending, true)
+  await h.x.idle()
+  assert.deepEqual(h.urls, [MOST, `${MOST}&page=2`, `${MOST}&page=3`])
+  const p = h.x.view('tr')!.waiting.plugins.most
+  assert.deepEqual(p.data!.map((c) => c.slug), ['p1a', 'p1b', 'p2a', 'p2b', 'p3a'])
+  assert.deepEqual([p.pages, p.loaded, p.pending, p.listPending], [3, 3, false, false])
+})
+
+test('Most first: more than 5 pages reads page 1 only; Oldest first always reads page 1 only', async () => {
+  const h = setup((url) => (url.includes('/?filter') ? ok(cardsPage(['a'], url.includes('modified') ? 3 : 6)) : defaultRespond(url)))
+  h.x.refresh('tr', 'waiting:plugins:most')
+  h.x.refresh('tr', 'waiting:plugins:oldest')
+  await h.x.idle()
+  assert.equal(h.urls.filter((u) => u.includes('page=')).length, 0)
+  const v = h.x.view('tr')!.waiting.plugins
+  assert.deepEqual([v.most.pages, v.most.loaded, v.oldest.pages, v.oldest.loaded], [6, 1, 3, 1])
+})
+
+test('Most first: a failed page stops the chain; the loaded pages stay', async () => {
+  const h = setup((url) => (url.includes('wp-plugins/?filter') ? (pageOf(url) === 2 ? { ok: false, status: 500, error: 'HTTP 500' } as HttpResult : ok(cardsPage([`s${pageOf(url)}`], 3))) : defaultRespond(url)))
+  h.x.refresh('tr', 'waiting:plugins:most')
+  await h.x.idle()
+  assert.deepEqual(h.urls, [MOST, `${MOST}&page=2`])
+  const p = h.x.view('tr')!.waiting.plugins.most
+  assert.deepEqual([p.data!.map((c) => c.slug), p.pages, p.loaded], [['s1'], 3, 1])
 })

@@ -8,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
 import { useSelection } from '@/hooks/use-selection'
-import { panelBlocked, projectLink, projectPath, queueText, panelSource } from '@/lib/logic'
+import { panelBlocked, projectLink, projectPath, queueScope, queueText, panelSource } from '@/lib/logic'
 import { SourceLink } from '@/components/source-link'
 import type { Order, ProjectType } from '@/lib/types'
 
@@ -30,7 +30,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
     <Card>
       <CardHeader>
         <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'waiting', type, order })}>{name} with waiting or fuzzy strings</SourceLink></CardTitle>
-        <CardDescription>The first page of the locale's {type} list on translate.wordpress.org.</CardDescription>
+        <CardDescription>{queueScope(p, type, order)}</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>
       </CardHeader>
       <CardContent className="space-y-4">

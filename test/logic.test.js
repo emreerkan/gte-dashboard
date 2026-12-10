@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { derive, listCount } from '../web/src/lib/derive.ts'
-import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, recentFrom, visitRecent, removeRecent, RECENT_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales } from '../web/src/lib/logic.ts'
+import { derive, listCount, queueTotals, stringTotals } from '../web/src/lib/derive.ts'
+import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, recentFrom, visitRecent, removeRecent, RECENT_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales, queueScope } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
 
@@ -452,4 +452,49 @@ test('visitRecent: new locales go at the end; a visit never moves a chip; when f
   r = visitRecent(r, 'f', 7)
   assert.deepEqual(r.map((x) => x.key), ['a', 'f', 'c', 'd', 'e'], 'b (used at 2) gives its place to f')
   assert.deepEqual(removeRecent(r, 'c').map((x) => x.key), ['a', 'f', 'd', 'e'])
+})
+
+test('listCount: exact when every page is loaded (Most first follows up to 5 pages)', () => {
+  assert.equal(listCount(113, 5, 5), '113')
+  assert.equal(listCount(30, 2, 2), '30')
+  assert.equal(listCount(48, 5, 2), '96+', 'pages still loading: the full pages before the last one')
+  assert.equal(listCount(24, 6, 1), '100+')
+})
+
+test('stringTotals: waiting, fuzzy and untranslated of the core rows', () => {
+  const row = (waiting, fuzzy, untranslated) => ({ path: 'p', waiting, fuzzy, untranslated })
+  assert.deepEqual(stringTotals([row(2, 1, 10), row(3, null, 0), row(null, 4, 5)]), { waiting: 5, fuzzy: 5, untranslated: 15 })
+  assert.deepEqual(stringTotals([]), { waiting: 0, fuzzy: 0, untranslated: 0 })
+})
+
+test('queueTotals: waiting/fuzzy and remaining of the cards; exact only when every page is loaded', () => {
+  const card = (waitingFuzzy, remaining) => ({ type: 'plugins', slug: 's', name: 's', waitingFuzzy, remaining, percent: 0 })
+  const cards = [card(3, 10), card(2, 0)]
+  assert.equal(queueTotals(null), null)
+  assert.deepEqual(queueTotals({ data: cards, pages: 2, loaded: 2 }), { waitingFuzzy: 5, remaining: 10, exact: true })
+  assert.deepEqual(queueTotals({ data: cards, pages: 6, loaded: 1 }), { waitingFuzzy: 5, remaining: 10, exact: false })
+  assert.deepEqual(queueTotals({ data: cards, pages: null, loaded: null }), { waitingFuzzy: 5, remaining: 10, exact: false })
+})
+
+test('derive: the plugin count and totals come from Most first (all its pages), whatever the order', () => {
+  const card = (slug) => ({ type: 'plugins', slug, name: slug, waitingFuzzy: 1, remaining: 2, percent: 0 })
+  const most = { data: Array.from({ length: 30 }, (_, i) => card(`m${i}`)), pages: 2, loaded: 2 }
+  const oldest = { data: Array.from({ length: 24 }, (_, i) => card(`o${i}`)), pages: 2, loaded: 1 }
+  const empty = { data: null, pages: null, loaded: null }
+  const x = derive(null, { requests: null, waiting: { plugins: { most, oldest }, themes: { most: empty, oldest: empty } } }, 'all', 'oldest')
+  assert.equal(x.plugins, '30')
+  assert.deepEqual(x.pluginTotals, { waitingFuzzy: 30, remaining: 60, exact: true })
+  assert.equal(x.themes, null)
+  const y = derive(null, { requests: null, waiting: { plugins: { most: empty, oldest }, themes: { most: empty, oldest: empty } } }, 'all', 'oldest')
+  assert.equal(y.plugins, '24+', 'no Most first data yet: the shown order')
+})
+
+test('queueScope: which pages of the list the table shows', () => {
+  assert.equal(queueScope(null, 'plugins', 'most'), "The locale's plugins list on translate.wordpress.org.")
+  assert.equal(queueScope({ pages: 1, loaded: 1, pending: false }, 'plugins', 'most'), "The locale's plugins list on translate.wordpress.org (1 page).")
+  assert.equal(queueScope({ pages: 3, loaded: 3, pending: false }, 'themes', 'most'), "All 3 pages of the locale's themes list on translate.wordpress.org.")
+  assert.equal(queueScope({ pages: 4, loaded: 2, pending: true }, 'plugins', 'most'), "Pages 1-2 of 4 of the locale's plugins list on translate.wordpress.org. Loading the next page…")
+  assert.equal(queueScope({ pages: 4, loaded: 2, pending: false }, 'plugins', 'most'), "Pages 1-2 of 4 of the locale's plugins list on translate.wordpress.org.")
+  assert.equal(queueScope({ pages: 48, loaded: 1, pending: false }, 'plugins', 'most'), "Page 1 of 48 of the locale's plugins list on translate.wordpress.org. Up to 5 pages are read in full.")
+  assert.equal(queueScope({ pages: 3, loaded: 1, pending: false }, 'plugins', 'oldest'), "Page 1 of 3 of the locale's plugins list on translate.wordpress.org. Oldest first reads only page 1; Most first reads up to 5 pages.")
 })

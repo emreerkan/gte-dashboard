@@ -12,8 +12,14 @@ one-click links into translate.wordpress.org.
 - Each non-zero count links to that filter on translate.wordpress.org.
 - **Open requests** for the locale from the Polyglots site (unresolved posts), each
   with the waiting / fuzzy counts of the plugin or theme it is about.
-- **Plugins and themes with waiting or fuzzy strings** (most first / oldest first) and
-  the **top 500** summary: how many are at the language pack level (90 %), which are
+- **Plugins and themes with waiting or fuzzy strings** (most first / oldest first). Most
+  first reads every page of the list when it has at most 5 (24 projects each), one page after
+  the other in the shared queue: the count and the string totals are then exact. Longer lists,
+  and Oldest first, read page 1 only, and the count is a lower bound from the page count.
+- **Overview totals**: waiting, fuzzy and untranslated strings of the core projects in view;
+  waiting/fuzzy and remaining strings of the plugin and theme lists ("at least" when not every
+  page is read).
+- The **top 500** summary: how many are at the language pack level (90 %), which are
   close to it, which have suggestions waiting, and the change over 7 days. When both lists
   are empty, it shows the next 10 to work on: below 90 % by fewest strings to reach 90 %,
   then 90-99 % by fewest strings to 100 %.

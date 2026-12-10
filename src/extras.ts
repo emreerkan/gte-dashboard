@@ -25,8 +25,8 @@ export const EXTRAS_MIN_AGE = 2 * MIN
 export const BUDGET_PER_HOUR = 120
 /** Enough for every panel of about 30 locales at once (duplicates are never queued). */
 const MAX_QUEUE = 300
-/** The night run's upper estimate for one locale: 3 feed pages, 8 request plugins x 4, 4 lists, 2 stats. */
-const LOCALE_COST = 40
+/** The night run's upper estimate for one locale: 3 feed pages, 8 request plugins x 4, 4 lists (+4 more pages for each Most first list), 2 stats. */
+const LOCALE_COST = 48
 /** Requests per hour the night run leaves for people's button presses. */
 const PEOPLE_RESERVE = 40
 const FEED_PAGE = 10
@@ -35,6 +35,8 @@ const FEED_MAX_PAGES = 3
 const MAX_REQUEST_PROJECTS = 8
 const HISTORY_DAYS = 90
 const LIST_MAX = 20
+/** Most first lists follow their pages when there are at most this many (24 projects each): exact count and totals. */
+const WAITING_MAX_PAGES = 5
 const NEXT_MAX = 10
 const TYPES: ProjectType[] = ['plugins', 'themes']
 const ORDERS = { most: 'strings-waiting-and-fuzzy', oldest: 'strings-waiting-and-fuzzy-by-modified-date-asc' } as const
@@ -57,8 +59,8 @@ export type TopSummary = { total: number; at90: number; at100: number; near: Sta
 export type ExtrasView = {
   /** listPending: the request list itself is loading (pending also covers the plugin counts, which can take minutes). */
   requests: (Panel<RequestView[]> & { listPending: boolean }) | null
-  /** `pages`: the queue's page count (24 projects per page); null until loaded. */
-  waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages: number | null }>>
+  /** `pages`: the queue's page count (24 projects per page); `loaded`: pages in `data` (Most first follows up to 5); null until loaded. */
+  waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages: number | null; loaded: number | null; listPending: boolean }>>
   top: Record<ProjectType, Panel<TopSummary>>
   pausedUntil: number | null
   /** A refresh button does nothing for data younger than this. */
@@ -284,7 +286,8 @@ export function createExtras(o: ExtrasOptions) {
     }
   }
 
-  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void): Task {
+  /** `keep: false`: the data goes only to `after` (a later page of a list), not under its own id. */
+  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void, keep = true): Task {
     return {
       id,
       run: async () => {
@@ -294,12 +297,30 @@ export function createExtras(o: ExtrasOptions) {
         if (body === null) return true
         const data = parsed(id, () => parse(body))
         if (data !== null) {
-          saveOk(id, data)
+          if (keep) saveOk(id, data)
           after?.(data)
         }
         return true
       },
     }
+  }
+
+  /**
+   * Page k of a Most first list, queued after page k-1 (so other people's pages are not held
+   * up): only while the list has at most WAITING_MAX_PAGES. A failed page ends the chain; a
+   * page whose previous page is not the last one loaded (a newer page 1 started again) is dropped.
+   */
+  function nextWaitingPage(id: string, url: string, k: number): void {
+    const pages = (entry(`pages:${id}`)?.data as number | undefined) ?? 1
+    if (k > pages || pages > WAITING_MAX_PAGES) return
+    tr.add(pageTask(`${id}@${k}`, `${url}&page=${k}`, parseCards, (cards) => {
+      if ((entry(`loaded:${id}`)?.data as number | undefined) !== k - 1) return
+      const have = (entry(id)?.data as Card[] | null) ?? []
+      const seen = new Set(have.map((c) => c.slug))
+      saveOk(id, [...have, ...cards.filter((c) => !seen.has(c.slug))])
+      saveOk(`loaded:${id}`, k)
+      nextWaitingPage(id, url, k + 1)
+    }, false))
   }
 
   function snapshot(key: string, type: ProjectType, rows: StatRow[]): void {
@@ -369,12 +390,14 @@ export function createExtras(o: ExtrasOptions) {
       if (kind === 'waiting' && order && order in ORDERS) {
         const id = `waiting:${key}:${type}:${order}`
         if (!old(id, minAge)) return 'fresh'
+        const url = `${base}wp-${type}/?filter=${ORDERS[order]}`
         const parse = (html: string) => {
           const cards = parseCards(html)
           saveOk(`pages:${id}`, parsePageCount(html))
+          saveOk(`loaded:${id}`, 1)
           return cards
         }
-        return tr.add(pageTask(id, `${base}wp-${type}/?filter=${ORDERS[order]}`, parse)) ? 'queued' : 'busy'
+        return tr.add(pageTask(id, url, parse, order === 'most' ? () => nextWaitingPage(id, url, 2) : undefined)) ? 'queued' : 'busy'
       }
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
@@ -422,7 +445,8 @@ export function createExtras(o: ExtrasOptions) {
       }
       const waitingPanel = (type: ProjectType, order: Order) => {
         const id = `waiting:${key}:${type}:${order}`
-        return { ...panel<Card[]>(id, EXTRAS_MAX_AGE.waiting, tr.has(id)), pages: (entry(`pages:${id}`)?.data as number | undefined) ?? null }
+        // listPending: page 1 (the list the person sees first); pending: also the later pages.
+        return { ...panel<Card[]>(id, EXTRAS_MAX_AGE.waiting, tr.busy(id)), listPending: tr.has(id), pages: (entry(`pages:${id}`)?.data as number | undefined) ?? null, loaded: (entry(`loaded:${id}`)?.data as number | undefined) ?? null }
       }
       const waiting = (type: ProjectType) => ({ most: waitingPanel(type, 'most'), oldest: waitingPanel(type, 'oldest') })
       const reqId = `requests:${info.wpLocale}`
