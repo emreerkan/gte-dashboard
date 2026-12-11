@@ -34,6 +34,7 @@ projects:
   - path: meta/o2
   - path: meta/p2-breathe
   - path: meta/wp20
+  - path: meta/playground
   - path: wp-themes/twentytwentyone
   - path: wp-themes/ipsum
   - path: wp-themes/twentytwentyfive
@@ -178,6 +179,7 @@ labels:
   meta/wordpress-org: WordPress.org
   meta/plugins-v3: Plugin Directory
   meta/themes: Theme Directory
+  meta/playground: Playground
   meta/wp20: WP20
   meta/o2: o2
   meta/p2-breathe: P2 Breathe

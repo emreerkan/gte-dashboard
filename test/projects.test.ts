@@ -25,9 +25,11 @@ test('labelFor derives labels from paths', () => {
 
 test('parseProjects reads the shipped projects.yaml', () => {
   const { paths, labels } = parseProjects(readFileSync('projects.yaml', 'utf8'))
-  assert.equal(paths.length, 157)
-  assert.equal(new Set(paths).size, 157)
+  assert.equal(paths.length, 158)
+  assert.equal(new Set(paths).size, 158)
   assert.ok(paths.includes('wp-themes/ipsum'), 'the WordPress 7.2 default theme')
+  assert.ok(paths.includes('meta/playground'))
+  assert.equal(labels['meta/playground'], 'Playground')
   assert.ok(paths.includes('wp/7.1.x/admin/network'))
   assert.ok(paths.includes('wp/4.7.x/cc'))
   assert.equal(labels['wp-plugins/woocommerce'], 'WooCommerce')
