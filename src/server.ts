@@ -28,6 +28,8 @@ export type ServerDeps = {
   rowLimiter?: RowLimiter
   /** Client IPs that skip the row limit and every minimum age (the owner, while developing), but only with dev mode on (`x-gte-dashboard-dev: 1`). */
   ownerIps?: string[]
+  /** The release version (package.json), for GET /api/version. */
+  version?: string
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -84,6 +86,11 @@ type StaticFile = { body: Buffer; type: string; immutable: boolean }
  * Share previews (Slack, social sites) need absolute URLs. index.html holds `__PUBLIC_URL__`;
  * without a public URL the lines that need it are dropped and the other share tags stay.
  */
+/** The content-hashed entry script of a Vite build (`index-<hash>.js`): it changes with every deploy that changes the page. */
+export function buildId(html: string): string | null {
+  return html.match(/assets\/(index-[\w-]+\.js)/)?.[1] ?? null
+}
+
 export function withPublicUrl(html: string, publicUrl: string | null): string {
   if (publicUrl) return html.replaceAll('__PUBLIC_URL__', publicUrl.replace(/\/+$/, ''))
   return html.split('\n').filter((l) => !l.includes('__PUBLIC_URL__')).join('\n')
@@ -115,6 +122,8 @@ export function createServer(d: ServerDeps): http.Server {
   const files = loadStatic(d.publicDir)
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
+  // An open page asks this to see that a new version was deployed (it shows a "refresh" notice).
+  const versionInfo = { version: d.version ?? null, build: index ? buildId(index.body.toString('utf8')) : null }
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const raw = req.url ?? '/'
@@ -131,6 +140,7 @@ export function createServer(d: ServerDeps): http.Server {
     if (read && path === '/api/me') {
       return json(res, 200, { ownerIp: isOwnerIp(req), dev: isOwner(req) })
     }
+    if (read && path === '/api/version') return json(res, 200, versionInfo)
     if (read && path === '/api/locales') {
       return json(res, 200, listLocales(d.projects(), d.store))
     }

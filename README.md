@@ -76,6 +76,13 @@ tells the page `{ ownerIp, dev }`: only an owner IP sees the Developer mode togg
 right, and the toggle (kept in this browser as `gte-dashboard:dev`) sends the header. Anyone
 behind an owner IP can use the toggle. `CEILING` and `GAP_MS` still apply: those presses wait in the same queue.
 
+After a deploy, an open page shows a notice in the bottom right corner: a new version is
+available, refresh the page. The page asks `GET /api/version` (`{ version, build }`, from
+`package.json` and the content-hashed entry script) when the tab comes back to the front and
+every 10 minutes, at most once a minute. Any new build shows the notice, also one without a
+version bump. It has no close button, so an old tab does not stay old. This endpoint sends no
+request to wordpress.org.
+
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
 too, cache bypassed), then every locale panel of each locale where a person pressed a panel
 refresh button in the last 7 days. Opening the page does not count, and the night run does

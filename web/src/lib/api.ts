@@ -1,4 +1,5 @@
 import type { Extras, LocaleInfo, Me, Status } from './types.ts'
+import type { ServerVersion } from './version.ts'
 
 // All URLs are relative: the page is served under BASE_PATH (e.g. /gte-dashboard/).
 export type Source = 'requests' | 'requests:feed' | `waiting:${'plugins' | 'themes'}:${'most' | 'oldest'}` | `stats:${'plugins' | 'themes'}`
@@ -22,6 +23,7 @@ async function getJson<T>(url: string): Promise<{ status: number; body: T | null
 export const api = {
   /** ownerIp: show the Developer mode toggle; dev: the server accepted dev mode for this request. */
   me: () => getJson<Me>('api/me'),
+  version: () => getJson<ServerVersion>('api/version'),
   locales: () => getJson<LocaleInfo[]>('api/locales'),
   status: (key: string) => getJson<Status>(`api/status?locale=${encodeURIComponent(key)}`),
   extras: (key: string) => getJson<Extras>(`api/extras?locale=${encodeURIComponent(key)}`),

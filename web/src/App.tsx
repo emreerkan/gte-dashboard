@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { NewVersion } from '@/components/new-version'
 import { SiteHeader } from '@/components/site-header'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useDashboard, type View } from '@/hooks/use-dashboard'
@@ -74,6 +75,7 @@ export default function App() {
           </main>
         </SidebarInset>
       </div>
+      <NewVersion />
     </SidebarProvider>
   )
 }

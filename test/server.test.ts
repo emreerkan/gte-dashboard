@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { createServer, withPublicUrl } from '../src/server.ts'
+import { buildId, createServer, withPublicUrl } from '../src/server.ts'
 import { createStore } from '../src/store.ts'
 import { parseAnswer } from '../src/sets.ts'
 import type { Refresher } from '../src/refresher.ts'
@@ -37,7 +37,7 @@ const extras = {
 } as unknown as Extras
 
 const active: string[] = []
-const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, onActivity: (k) => { active.push(k) } })
+const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, version: '1.2.3', onActivity: (k) => { active.push(k) } })
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
 const port = (server.address() as AddressInfo).port
 after(() => server.close())
@@ -65,6 +65,18 @@ test('status reads data only: no upstream refresh', async () => {
   const j = JSON.parse(r.body)
   assert.equal(j.locale.key, 'it')
   assert.equal(j.rows[0].waiting, 103)
+})
+
+test('GET /api/version: the release version and the build ID of the served page, never cached', async () => {
+  const r = await req('GET', '/gte-dashboard/api/version')
+  assert.equal(r.status, 200)
+  assert.equal(r.headers['cache-control'], 'no-store')
+  assert.deepEqual(JSON.parse(r.body), { version: '1.2.3', build: 'index-AbC123.js' })
+})
+
+test('buildId: the content-hashed entry script of index.html, or null', () => {
+  assert.equal(buildId('<script type="module" crossorigin src="./assets/index-DqS7jW5y.js"></script>'), 'index-DqS7jW5y.js')
+  assert.equal(buildId('<script type="module" src="/src/main.tsx"></script>'), null)
 })
 
 test('unknown locale and path give 404 JSON', async () => {
