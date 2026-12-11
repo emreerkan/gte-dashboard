@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy, X } from 'lucide-react'
+import { BookOpen, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LocalePicker, localeLabel } from '@/components/locale-picker'
 import { Badge } from '@/components/ui/badge'
@@ -39,17 +39,8 @@ export function AppSidebar({ d }: { d: Dashboard }) {
   const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   return (
-    <Sidebar>
+    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
       <SidebarHeader className="gap-3 p-3">
-        <a
-          href="./"
-          className="flex items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          title="Start page: choose a locale"
-          onClick={(e) => { e.preventDefault(); go(d.goHome)() }}
-        >
-          <FileText className="size-5 text-primary" aria-hidden="true" />
-          <span className="font-semibold">GTE dashboard</span>
-        </a>
         <LocalePicker locales={d.locales} value={ui.locale} onChange={(locale) => go(() => d.update({ locale, view: ui.view }))()} />
         {d.recent.length > 0 && (
           <nav aria-label="Recent locales" className="flex flex-wrap gap-1">

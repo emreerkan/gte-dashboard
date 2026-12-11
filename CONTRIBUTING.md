@@ -31,6 +31,11 @@ npm start           # http://127.0.0.1:3030/gte-dashboard/
 - Add or update a test for every behaviour change; `npm test` and `npm run typecheck`
   must pass.
 - Keep the pull request to one topic.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
+  for example `feat(queue): read all pages of short lists` or `fix: no "at least 0"`.
+- Add user-facing changes to the `[Unreleased]` section of [`CHANGELOG.md`](CHANGELOG.md)
+  ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)). Releases use
+  [Semantic Versioning](https://semver.org/); the version in `package.json` is shown in the page header.
 - UI: shadcn/ui components and [Lucide](https://lucide.dev) icons; no emoji as icons.
 
 ## Be polite to wordpress.org

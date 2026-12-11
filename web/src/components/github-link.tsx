@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 
-const REPO = 'https://github.com/emreerkan/gte-dashboard'
+export const REPO = 'https://github.com/emreerkan/gte-dashboard'
 
 // Lucide 1.x has no brand icons: the GitHub mark is inline.
 export function GitHubLink() {
