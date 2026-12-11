@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseChangelog } from './changelog.ts'
 import { createClient } from './client.ts'
 import { createExtras, type ExtrasEntry } from './extras.ts'
 import { createGate, type GateState } from './gate.ts'
@@ -117,8 +118,9 @@ if (!existsSync(join(publicDir, 'index.html'))) {
   process.exit(1)
 }
 // The release version (SemVer, CHANGELOG.md): an open page compares it after a deploy.
-const { version } = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')) as { version: string }
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, rowLimiter, ownerIps: cfg.ownerIps, onActivity, publicUrl: cfg.publicUrl, version })
+const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
+const changes = existsSync(join(root, 'CHANGELOG.md')) ? parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')) : []
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, rowLimiter, ownerIps: cfg.ownerIps, onActivity, publicUrl: cfg.publicUrl, version, changes })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()

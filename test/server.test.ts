@@ -37,7 +37,7 @@ const extras = {
 } as unknown as Extras
 
 const active: string[] = []
-const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, version: '1.2.3', onActivity: (k) => { active.push(k) } })
+const server = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, version: '1.2.3', changes: [{ version: '1.2.3', date: '2026-12-11', sections: [{ title: 'Added', items: ['X.'] }] }], onActivity: (k) => { active.push(k) } })
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
 const port = (server.address() as AddressInfo).port
 after(() => server.close())
@@ -71,7 +71,7 @@ test('GET /api/version: the release version and the build ID of the served page,
   const r = await req('GET', '/gte-dashboard/api/version')
   assert.equal(r.status, 200)
   assert.equal(r.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(r.body), { version: '1.2.3', build: 'index-AbC123.js' })
+  assert.deepEqual(JSON.parse(r.body), { version: '1.2.3', build: 'index-AbC123.js', changes: [{ version: '1.2.3', date: '2026-12-11', sections: [{ title: 'Added', items: ['X.'] }] }] })
 })
 
 test('buildId: the content-hashed entry script of index.html, or null', () => {

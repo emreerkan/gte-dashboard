@@ -1,7 +1,9 @@
 // New-release notice: the page compares its own build with the one the server serves now.
 
-/** What GET /api/version answers. */
-export type ServerVersion = { version: string | null; build: string | null }
+export type ChangeSection = { title: string; items: string[] }
+export type ChangeRelease = { version: string; date: string; sections: ChangeSection[] }
+/** What GET /api/version answers. `changes`: released versions from CHANGELOG.md, newest first. */
+export type ServerVersion = { version: string | null; build: string | null; changes?: ChangeRelease[] }
 export type Release = { version: string; bumped: boolean }
 
 /** Ask again at least this often while the tab stays open. */
@@ -30,4 +32,20 @@ export function newRelease(ownBuild: string | null, ownVersion: string, server: 
 
 export function checkDue(lastCheck: number, now: number): boolean {
   return now - lastCheck >= MIN_GAP_MS
+}
+
+/** SemVer order of two `MAJOR.MINOR.PATCH` versions (pre-release tags are not used here). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0)
+    if (d) return d
+  }
+  return 0
+}
+
+/** The releases this tab does not have yet, newest first: the notice lists them. */
+export function missedReleases(ownVersion: string, changes: ChangeRelease[] | undefined): ChangeRelease[] {
+  return (changes ?? []).filter((r) => compareVersions(r.version, ownVersion) > 0)
 }

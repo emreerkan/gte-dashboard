@@ -1,6 +1,7 @@
 import http from 'node:http'
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
+import type { ChangeRelease } from './changelog.ts'
 import type { Extras, Source } from './extras.ts'
 import type { Project } from './projects.ts'
 import type { RowLimiter } from './limiter.ts'
@@ -30,6 +31,8 @@ export type ServerDeps = {
   ownerIps?: string[]
   /** The release version (package.json), for GET /api/version. */
   version?: string
+  /** Released versions from CHANGELOG.md, newest first: the notice shows the ones a tab missed. */
+  changes?: ChangeRelease[]
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
 }
@@ -123,7 +126,7 @@ export function createServer(d: ServerDeps): http.Server {
   const index = files.get('/index.html')
   if (index) index.body = Buffer.from(withPublicUrl(index.body.toString('utf8'), d.publicUrl ?? null))
   // An open page asks this to see that a new version was deployed (it shows a "refresh" notice).
-  const versionInfo = { version: d.version ?? null, build: index ? buildId(index.body.toString('utf8')) : null }
+  const versionInfo = { version: d.version ?? null, build: index ? buildId(index.body.toString('utf8')) : null, changes: (d.changes ?? []).slice(0, 10) }
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const raw = req.url ?? '/'

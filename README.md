@@ -77,10 +77,11 @@ right, and the toggle (kept in this browser as `gte-dashboard:dev`) sends the he
 behind an owner IP can use the toggle. `CEILING` and `GAP_MS` still apply: those presses wait in the same queue.
 
 After a deploy, an open page shows a notice in the bottom right corner: a new version is
-available, refresh the page. The page asks `GET /api/version` (`{ version, build }`, from
-`package.json` and the content-hashed entry script) when the tab comes back to the front and
+available, refresh the page. The page asks `GET /api/version` (`{ version, build, changes }`,
+from `package.json`, the content-hashed entry script and the last 10 releases of `CHANGELOG.md`) when the tab comes back to the front and
 every 10 minutes, at most once a minute. Any new build shows the notice, also one without a
-version bump. It has no close button, so an old tab does not stay old. This endpoint sends no
+version bump. It has no close button, so an old tab does not stay old. **What changed** lists, inside the
+notice, the changelog entries of the releases that the tab does not have. This endpoint sends no
 request to wordpress.org.
 
 Once a day, at 23:18 UTC (`NIGHTLY_UTC`), a night run refreshes all core data (old branches
