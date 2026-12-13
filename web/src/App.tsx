@@ -29,7 +29,7 @@ export default function App() {
       <div className="flex flex-1">
         <AppSidebar d={d} />
         <SidebarInset>
-          <main className="flex flex-col gap-4 p-4 md:p-6">
+          <div className="flex flex-col gap-4 p-4 md:p-6">
             <h1 className="font-medium md:hidden">{TITLES[view]}{status && <span className="text-sm font-normal text-muted-foreground"> · {status.locale.name}</span>}</h1>
             {d.error && <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertDescription>{d.error}</AlertDescription></Alert>}
             {d.readOnly && d.stoppedAt !== null && (
@@ -73,7 +73,7 @@ export default function App() {
               Data from <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://translate.wordpress.org/">translate.wordpress.org</a> and the <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://make.wordpress.org/polyglots/">Polyglots</a> site.
               Waiting = suggestions to review.
             </p>
-          </main>
+          </div>
         </SidebarInset>
       </div>
       <NewVersion />

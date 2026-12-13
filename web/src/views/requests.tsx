@@ -95,7 +95,7 @@ function RequestItem({ r, sel, wpLocale, now, done = false, newReplies = 0, onTo
       <RowCheckbox sel={sel} id={r.link} label={`Select ${r.title}`} className="mt-1" />
       <div className={done ? 'flex min-w-0 flex-1 flex-col gap-1.5 opacity-60' : 'flex min-w-0 flex-1 flex-col gap-1.5'}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <a target="_blank" rel="noreferrer" className="font-medium link" href={r.link}>{r.title}</a>
+          <a target="_blank" rel="noreferrer" dir="auto" className="font-medium link" href={r.link}>{r.title}</a>
           {done
             ? <Badge variant="secondary"><Check aria-hidden="true" />Done</Badge>
             : r.comments === 0
@@ -103,7 +103,7 @@ function RequestItem({ r, sel, wpLocale, now, done = false, newReplies = 0, onTo
               : <Badge variant="secondary"><MessageSquare aria-hidden="true" />{r.comments}</Badge>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>{r.author} · {formatAge(now - r.date)} ago</span>
+          <span><bdi>{r.author}</bdi> · {formatAge(now - r.date)} ago</span>
           {others.length > 0 && <span title={others.join(', ')}>also for {others.length} other locale{others.length === 1 ? '' : 's'}</span>}
         </div>
         {counts.length > 0 && (

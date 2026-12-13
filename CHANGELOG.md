@@ -12,6 +12,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 ### Fixed
 
 - Pirate (`pirate`) was in the locale list but opened with "No translation sets found": the server took only locale slugs that start with 2 or 3 letters. It now takes up to 10.
+- Request titles, request authors and plugin or theme names in Arabic, Hebrew or another right-to-left script showed in the wrong order, and next to an Arabic author "5d ago" broke into "5" and "d ago". They now keep their own direction.
+- The page had a main landmark inside another one, so screen readers announced two. It now has one.
 
 ## [0.14.0] - 2026-12-13
 
