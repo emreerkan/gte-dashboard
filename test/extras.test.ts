@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { HttpResult } from '../src/client.ts'
+import { createClient, type HttpResult } from '../src/client.ts'
 import { createExtras, nextUp, type ExtrasEntry } from '../src/extras.ts'
 import { createGate } from '../src/gate.ts'
 import { createJsonMap } from '../src/store.ts'
@@ -244,6 +244,63 @@ test('view: the queue position of a locale (requests ahead, time estimate)', asy
   release()
   await h.x.idle()
   assert.equal(h.x.view('de')!.queue, null)
+})
+
+/** Extras on the real client (gap 10 s, page ceiling `pages` in 5 min) with a virtual clock; fetch number `held` waits for `release`. */
+function onClient(pages: number, held = 1) {
+  let t = T0
+  let release!: () => void
+  const hold = new Promise<void>((r) => { release = r })
+  const starts: number[] = []
+  const fetch = (async (url: string) => {
+    starts.push(t)
+    if (starts.length === held) await hold
+    return new Response(fx(url.includes('/stats/') ? 'stats-plugins-tr.html' : 'cards-empty.html'))
+  }) as typeof globalThis.fetch
+  const opts = { now: () => t, log: () => {}, sleep: async (ms: number) => { t += ms } }
+  const client = createClient({ fetch, ...opts }, { gapMs: 10_000, ceiling: { api: 20, page: pages, windowMs: 5 * 60_000 }, log: () => {} })
+  const gate = createGate({ name: 'translate', ...opts })
+  const map = createJsonMap<ExtrasEntry>(join(mkdtempSync(join(tmpdir(), 'gte-ext-')), 'extras.json'), 'entries', () => {})
+  const host = { get: client.get, startAt: client.startAt, gate }
+  const x = createExtras({ translate: host, make: host, map, locale: (key) => ({ key, name: key, wpLocale: null }), gapMs: 10_000, ...opts })
+  return { x, starts, release }
+}
+
+test('view: the time estimate follows the page ceiling (5 pages in 5 min)', async () => {
+  const h = onClient(5)
+  h.x.refreshLocale('tr')
+  h.x.refreshLocale('de')
+  await new Promise((r) => setImmediate(r))
+  // 6 pages each: tr's 6th page waits until its 1st leaves the window; de's 5th waits again.
+  assert.deepEqual(h.x.view('tr')!.queue, { ahead: 0, etaMs: 310_000 })
+  assert.deepEqual(h.x.view('de')!.queue, { ahead: 6, etaMs: 620_000 })
+  h.release()
+  await h.x.idle()
+  assert.deepEqual(h.starts.map((s) => (s - T0) / 1000), [0, 10, 20, 30, 40, 300, 310, 320, 330, 340, 600, 610], 'the client sent them at those times')
+})
+
+test('view: the time estimate counts the pages already sent in the window', async () => {
+  const h = onClient(5, 2)
+  h.x.refresh('tr', 'stats:plugins')
+  await h.x.idle()
+  h.x.refreshLocale('de')
+  await new Promise((r) => setImmediate(r))
+  // At 10 s, de's 1st page runs; tr's page from 0 s still counts, so de's 5th waits until 300 s and its 6th starts at 310 s.
+  assert.deepEqual(h.x.view('de')!.queue, { ahead: 0, etaMs: 310_000 })
+  h.release()
+  await h.x.idle()
+  assert.deepEqual(h.starts.map((s) => (s - T0) / 1000), [0, 10, 20, 30, 40, 300, 310])
+})
+
+test('view: the time estimate is unchanged while the ceiling has room', async () => {
+  const h = onClient(20)
+  h.x.refreshLocale('tr')
+  h.x.refreshLocale('de')
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(h.x.view('tr')!.queue, { ahead: 0, etaMs: 60_000 }, 'one gap per page')
+  assert.deepEqual(h.x.view('de')!.queue, { ahead: 6, etaMs: 120_000 })
+  h.release()
+  await h.x.idle()
 })
 
 test('minAgeMs: a panel button does nothing for data younger than it; the view reports it', async () => {

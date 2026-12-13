@@ -177,3 +177,44 @@ test('ceiling: API calls and HTML pages are counted separately', async () => {
   await client.get('https://example.test/locale/tr/c/')
   assert.deepEqual(starts[4], ['page', 60_000], 'the 3rd page waits until the 1st page leaves the window')
 })
+
+test('startAt: when the next calls start, counting the calls that still wait for the gap or the ceiling', async () => {
+  let t = 0
+  let wake = () => {}
+  const starts: number[] = []
+  const fetch = (async () => { starts.push(t); return new Response('{}', { status: 200 }) }) as unknown as typeof globalThis.fetch
+  const sleep = (ms: number) => new Promise<void>((r) => { wake = () => { t += ms; r() } })
+  const tick = () => new Promise((r) => setImmediate(r))
+  const client = createClient({ fetch, sleep, now: () => t }, { gapMs: 10_000, ceiling: { api: 5, page: 2, windowMs: 60_000 } })
+  const page = (p: string) => client.get(`https://example.test/locale/tr/${p}/`)
+  await page('a')
+  const b = page('b')
+  await tick()
+  assert.equal(client.startAt([]), 10_000, 'b waits for the gap')
+  assert.equal(client.startAt(['page']), 60_000, 'a 3rd page waits until a leaves the window')
+  assert.equal(client.startAt(['api']), 20_000, 'an API call has room')
+  assert.equal(client.startAt(['api'], 45_000), 55_000, 'none before `from`: b at 45 s, the API call one gap later')
+  wake()
+  await b
+  const c = page('c')
+  await tick()
+  wake() // the gap
+  await tick()
+  assert.equal(client.startAt([]), 60_000, 'c waits for room in the window')
+  wake()
+  await c
+  assert.deepEqual(starts, [0, 10_000, 60_000])
+})
+
+test('startAt: a call that ends without starting (the wait throws) leaves no stale entry', async () => {
+  let t = 0
+  let fail = false
+  const fetch = (async () => new Response('{}', { status: 200 })) as unknown as typeof globalThis.fetch
+  const sleep = async (ms: number) => { if (fail) throw new Error('aborted'); t += ms }
+  const client = createClient({ fetch, sleep, now: () => t }, { gapMs: 10_000, ceiling: { api: 5, page: 5, windowMs: 60_000 } })
+  await client.get('https://example.test/locale/tr/a/')
+  fail = true
+  await assert.rejects(client.get('https://example.test/locale/tr/b/'))
+  fail = false
+  assert.equal(client.startAt(['page']), 10_000, 'only the new page: one gap after a, not two')
+})
