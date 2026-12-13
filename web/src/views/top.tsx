@@ -98,7 +98,7 @@ function RowTable({ title, rows, k, cols, cells, note }: { title: string; rows: 
                 return (
                   <TableRow key={r.slug} data-state={sel.selected.has(r.slug) ? 'selected' : undefined}>
                     <TableCell className="w-10"><RowCheckbox sel={sel} id={r.slug} label={`Select ${r.name}`} /></TableCell>
-                    <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
+                    <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" dir="auto" className="link" href={projectLink(k, r)}>{r.name}</a></TableCell>
                     <TableCell className="text-right tabular-nums">{a}</TableCell>
                     <TableCell className="text-right tabular-nums">{b}</TableCell>
                   </TableRow>

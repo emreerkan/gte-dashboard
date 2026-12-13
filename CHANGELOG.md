@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Fixed
+
+- Request titles, request authors and plugin or theme names in Arabic, Hebrew or another right-to-left script showed in the wrong order, and next to an Arabic author "5d ago" broke into "5" and "d ago". They now keep their own direction.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added

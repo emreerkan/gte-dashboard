@@ -65,7 +65,7 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
                   {p.data.map((c) => (
                     <TableRow key={c.slug} data-state={sel.selected.has(c.slug) ? 'selected' : undefined}>
                       <TableCell className="w-10"><RowCheckbox sel={sel} id={c.slug} label={`Select ${c.name}`} /></TableCell>
-                      <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
+                      <TableCell className="whitespace-normal"><a target="_blank" rel="noreferrer" dir="auto" className="link" href={projectLink(d.ui.locale!, c)}>{c.name}</a></TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{n(c.waitingFuzzy)}</TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{n(c.remaining)}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.percent}%</TableCell>
