@@ -9,6 +9,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-13
+
 ### Fixed
 
 - Locale panels: the time left in the shared queue ignored the page ceiling. A locale refresh (6 pages) showed about 1 min, but its 6th page waits about 5 min for room. The estimate now follows the gap and both ceilings, and counts the requests sent in the last 5 minutes.
@@ -203,7 +205,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.12.0...v0.12.1
