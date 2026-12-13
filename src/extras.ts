@@ -1,5 +1,5 @@
 import { API_BASE } from './config.ts'
-import type { HttpResult } from './client.ts'
+import type { Client, HttpResult, RequestKind } from './client.ts'
 import { mustPause, type Gate } from './gate.ts'
 import { links, parseAnswer, splitLocaleKey, type SetStats } from './sets.ts'
 import type { createJsonMap } from './store.ts'
@@ -45,7 +45,8 @@ const ALL_SOURCES: Source[] = ['requests', 'waiting:plugins:most', 'waiting:plug
 
 export type ExtrasEntry = { data: unknown; fetchedAt: number | null; error: string | null; errorAt: number | null }
 type JsonMap = ReturnType<typeof createJsonMap<ExtrasEntry>>
-type Host = { get: (url: string) => Promise<HttpResult>; gate: Gate }
+/** `startAt`: the client's schedule (gap and ceiling) for the queue time estimate; without it, one gap per task. */
+type Host = { get: (url: string) => Promise<HttpResult>; startAt?: Client['startAt']; gate: Gate }
 type Snapshot = { day: string; at90: number; at100: number; total: number }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
@@ -80,7 +81,7 @@ export type ExtrasOptions = {
   now?: () => number
   log?: (m: string) => void
   sleep?: (ms: number) => Promise<void>
-  /** The client's gap between requests: for the queue time estimate. */
+  /** The client's gap between requests: for the queue time estimate (one gap after the last task starts). */
   gapMs?: number
   /** At most this many tasks wait per host; a press over it is answered `busy`. */
   maxQueue?: number
@@ -154,6 +155,7 @@ function createRunner(host: Host, o: { now: () => number; log: (m: string) => vo
       host.gate.spend()
     },
     has: (id: string) => id === current || queue.some((q) => q.id === id),
+    running: () => current !== null,
     busy: (prefix: string) => (current?.startsWith(prefix) ?? false) || queue.some((q) => q.id.startsWith(prefix)),
     /** Task ids in order: the running one first. */
     ids: (): string[] => [...(current ? [current] : []), ...queue.map((q) => q.id)],
@@ -365,13 +367,17 @@ export function createExtras(o: ExtrasOptions) {
     })
   }
 
-  /** Tasks ahead of the locale's first page, and the time until its last one is done. */
+  /** Tasks ahead of the locale's first page, and the time until its last one is done (it starts, plus one gap). */
   function queuePlace(key: string): { ahead: number; etaMs: number } | null {
     const ids = tr.ids()
     const mine = ids.map((id, i) => (id.startsWith(`waiting:${key}:`) || id.startsWith(`stats:${key}:`) ? i : -1)).filter((i) => i >= 0)
     if (mine.length === 0) return null
-    const wait = Math.max(0, (tr.waitUntil() ?? now()) - now())
-    return { ahead: mine[0], etaMs: wait + (mine[mine.length - 1] + 1) * gapMs }
+    const last = mine[mine.length - 1]
+    const from = Math.max(now(), tr.waitUntil() ?? now())
+    // One request per task: an API call for `project:`, else a page. The running task's request is already in the client.
+    const kinds = ids.slice(tr.running() ? 1 : 0, last + 1).map((id): RequestKind => (id.startsWith('project:') ? 'api' : 'page'))
+    const at = o.translate.startAt?.(kinds, from) ?? from + last * gapMs
+    return { ahead: mine[0], etaMs: Math.max(0, at + gapMs - now()) }
   }
 
   return {

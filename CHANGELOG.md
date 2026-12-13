@@ -12,6 +12,14 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 ### Fixed
 
 - Open requests: a locale with more than 30 unresolved posts showed a plain "30" and lost the Done mark of a post past the 30 as if it were resolved. The count now shows "30+", the Requests page says the older ones are left out, and marks are kept while the list is cut.
+## [0.14.1] - 2026-12-13
+
+### Fixed
+
+- Locale panels: the time left in the shared queue ignored the page ceiling. A locale refresh (6 pages) showed about 1 min, but its 6th page waits about 5 min for room. The estimate now follows the gap and both ceilings, and counts the requests sent in the last 5 minutes.
+- Pirate (`pirate`) was in the locale list but opened with "No translation sets found": the server took only locale slugs that start with 2 or 3 letters. It now takes up to 10.
+- Request titles, request authors and plugin or theme names in Arabic, Hebrew or another right-to-left script showed in the wrong order, and next to an Arabic author "5d ago" broke into "5" and "d ago". They now keep their own direction.
+- The page had a main landmark inside another one, so screen readers announced two. It now has one.
 
 ## [0.14.0] - 2026-12-13
 
@@ -200,7 +208,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.12.0...v0.12.1

@@ -5,7 +5,16 @@ export type HttpResult =
   | { ok: false; status?: number; error: string; retryAfterMs?: number; breaker?: boolean }
 
 export type ClientDeps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number }
-export type Client = { get(url: string): Promise<HttpResult> }
+export type RequestKind = 'page' | 'api'
+export type Client = {
+  get(url: string): Promise<HttpResult>
+  /**
+   * When the last of `kinds` would start if asked for now, behind the calls already waiting here and
+   * none before `from`: the gap and the ceiling as get() applies them, with instant answers. With
+   * nothing to start: the end of the last request (now while one is on its way).
+   */
+  startAt(kinds: RequestKind[], from?: number): number
+}
 
 function parseRetryAfter(value: string | null, nowMs: number, cap = RETRY_AFTER_CAP_MS): number | undefined {
   if (value === null) return undefined
@@ -57,7 +66,10 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const now = deps.now ?? Date.now
   let lastEnd = opts.lastRequestAt ?? Number.NEGATIVE_INFINITY
+  /** A request is on its way (started, no answer yet). */
+  let inFlight = false
   const ended = () => {
+    inFlight = false
     lastEnd = now()
     opts.onRequestEnd?.(lastEnd)
   }
@@ -82,10 +94,15 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       await sleep(starts[kind][0] + c.windowMs - now())
     }
   }
+  /**
+   * The calls asked for that have not started yet, in order. Each one leaves the list when its first
+   * request starts, or when its call ends in any way (also a breaker or a throw), so no entry stays behind.
+   */
+  const waiting: { kind: RequestKind }[] = []
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()
 
-  async function attempt(url: string): Promise<HttpResult> {
+  async function attempt(url: string, started: () => void): Promise<HttpResult> {
     let last: HttpResult = { ok: false, error: 'not attempted' }
     for (let i = 0; i < ATTEMPTS; i++) {
       if (networkFailures >= MAX_NETWORK_FAILURES) {
@@ -96,7 +113,9 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       const wait = lastEnd + gapMs - now()
       if (wait > 0) await sleep(wait)
       await room(kindOf(url))
+      started()
       starts[kindOf(url)].push(now())
+      inFlight = true
       let retryAfter: number | undefined
       sent.push({ at: now(), kind: kindOf(url) })
       try {
@@ -126,9 +145,30 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
 
   return {
     get(url) {
-      const run = queue.then(() => attempt(url))
+      const item = { kind: kindOf(url) }
+      waiting.push(item)
+      const leave = () => {
+        const i = waiting.indexOf(item)
+        if (i !== -1) waiting.splice(i, 1)
+      }
+      const run = queue.then(() => attempt(url, leave)).finally(leave)
       queue = run.catch(() => undefined)
       return run
+    },
+    startAt(kinds, from = now()) {
+      const c = opts.ceiling
+      const past = { page: starts.page.slice(), api: starts.api.slice() }
+      // The answer on its way counts as now.
+      let end = inFlight ? now() : lastEnd
+      for (const kind of [...waiting.map((w) => w.kind), ...kinds]) {
+        let at = Math.max(from, end + gapMs)
+        // As room(): while the last c[kind] starts are all in the window, wait until the oldest of them leaves it.
+        const oldest = c ? past[kind].at(-c[kind]) : undefined
+        if (c && oldest !== undefined && oldest > at - c.windowMs) at = oldest + c.windowMs
+        past[kind].push(at)
+        end = at
+      }
+      return end
     },
   }
 }

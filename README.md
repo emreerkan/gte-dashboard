@@ -212,6 +212,20 @@ To add a project for everyone, open a pull request that changes `projects.yaml`.
 [CONTRIBUTING.md](CONTRIBUTING.md) for that, for code changes and for the rules that
 keep the requests to wordpress.org polite.
 
+## Contributors
+
+Thank you to everyone who has improved the GTE dashboard:
+
+- [Kamran Abdul Aziz](https://github.com/ekamran):
+  - the Pirate locale (`pirate`), which opened with "No translation sets found"
+    ([#1](https://github.com/emreerkan/gte-dashboard/pull/1));
+  - right-to-left request titles, authors and plugin or theme names shown in
+    their own direction ([#2](https://github.com/emreerkan/gte-dashboard/pull/2));
+  - one main landmark for screen readers instead of a main inside a main
+    ([#3](https://github.com/emreerkan/gte-dashboard/pull/3));
+  - the queue time estimate of the locale panels following the page ceiling
+    ([#4](https://github.com/emreerkan/gte-dashboard/pull/4)).
+
 ## License
 
 [MIT](LICENSE)

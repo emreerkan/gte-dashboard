@@ -63,7 +63,7 @@ function host(name: string, gapMs?: number, ceiling?: Ceiling) {
     },
   })
   const client = createClient({ fetch: guarded }, { name, gapMs, userAgent: cfg.userAgent, lastRequestAt: gate.lastRequestAt(), onRequestEnd: (at) => gate.noteRequest(at), ceiling })
-  return { get: client.get, gate }
+  return { get: client.get, startAt: client.startAt, gate }
 }
 // One gate per host: a 429 on translate.wordpress.org stops the project refresh and the extras.
 const translate = host('translate.wordpress.org', cfg.gapMs, { api: cfg.ceilingApi, page: cfg.ceilingPages, windowMs: CEILING.windowMs })
