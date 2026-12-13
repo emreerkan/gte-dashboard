@@ -2,6 +2,7 @@ import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PANEL_CARD, PANEL_HEADER } from '@/lib/panel-layout'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -27,8 +28,8 @@ export function QueueView({ d, type }: { d: Dashboard; type: ProjectType }) {
   }
   const open = useOpenSelected(sel, link)
   return (
-    <Card>
-      <CardHeader>
+    <Card className={PANEL_CARD}>
+      <CardHeader className={PANEL_HEADER}>
         <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'waiting', type, order })}>{name} with waiting or fuzzy strings</SourceLink></CardTitle>
         <CardDescription>{queueScope(p, type, order)}</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`waiting:${type}:${order}`)} /></CardAction>

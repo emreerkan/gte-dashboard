@@ -5,6 +5,7 @@ import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PANEL_CARD, PANEL_HEADER, ROW_ACTIONS, ROW_BODY } from '@/lib/panel-layout'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useOpenSelected } from '@/hooks/use-open-selected'
@@ -30,8 +31,8 @@ export function RequestsView({ d }: { d: Dashboard }) {
     sel.clear()
   }
   return (
-    <Card>
-      <CardHeader>
+    <Card className={PANEL_CARD}>
+      <CardHeader className={PANEL_HEADER}>
         <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'requests', wpLocale })}>Open requests</SourceLink></CardTitle>
         <CardDescription>
           Unresolved posts for <code>{wpLocale ?? d.ui.locale}</code> on the Polyglots site (PTE requests and review requests), with the status of the plugin or theme they name.
@@ -94,45 +95,47 @@ function RequestItem({ r, sel, wpLocale, now, done = false, newReplies = 0, onTo
   return (
     <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
       <RowCheckbox sel={sel} id={r.link} label={`Select ${r.title}`} className="mt-1" />
-      <div className={done ? 'flex min-w-0 flex-1 flex-col gap-1.5 opacity-60' : 'flex min-w-0 flex-1 flex-col gap-1.5'}>
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <a target="_blank" rel="noreferrer" dir="auto" className="font-medium link" href={r.link}>{r.title}</a>
-          {done
-            ? <Badge variant="secondary"><Check aria-hidden="true" />Done</Badge>
-            : r.comments === 0
-              ? <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">No reply</Badge>
-              : <Badge variant="secondary"><MessageSquare aria-hidden="true" />{r.comments}</Badge>}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span><bdi>{r.author}</bdi> · {formatAge(now - r.date)} ago</span>
-          {others.length > 0 && <span title={others.join(', ')}>also for {others.length} other locale{others.length === 1 ? '' : 's'}</span>}
-        </div>
-        {counts.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {counts.map((c) => {
-              const parts = [`${c.label} ${c.percent}%`]
-              if (c.waiting) parts.push(`${n(c.waiting)} waiting`)
-              if (c.fuzzy) parts.push(`${n(c.fuzzy)} fuzzy`)
-              if (c.untranslated) parts.push(`${n(c.untranslated)} untranslated`)
-              const attention = !done && (c.waiting > 0 || c.fuzzy > 0)
-              return (
-                <Badge key={c.label} asChild variant={attention ? 'default' : 'outline'}>
-                  <a target="_blank" rel="noreferrer" href={c.link}>{parts.join(' · ')}</a>
-                </Badge>
-              )
-            })}
+      <div className={ROW_BODY}>
+        <div className={done ? 'flex min-w-0 flex-1 flex-col gap-1.5 opacity-60' : 'flex min-w-0 flex-1 flex-col gap-1.5'}>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <a target="_blank" rel="noreferrer" dir="auto" className="font-medium link" href={r.link}>{r.title}</a>
+            {done
+              ? <Badge variant="secondary"><Check aria-hidden="true" />Done</Badge>
+              : r.comments === 0
+                ? <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">No reply</Badge>
+                : <Badge variant="secondary"><MessageSquare aria-hidden="true" />{r.comments}</Badge>}
           </div>
-        )}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        {newReplies > 0 && (
-          <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">
-            <MessageSquare aria-hidden="true" />{newReplies} new {newReplies === 1 ? 'reply' : 'replies'}
-          </Badge>
-        )}
-        <Button size="sm" variant="outline" onClick={onToggle}>
-          {done ? <><Undo2 aria-hidden="true" />Mark as waiting</> : <><Check aria-hidden="true" />Mark as done</>}
-        </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span><bdi>{r.author}</bdi> · {formatAge(now - r.date)} ago</span>
+            {others.length > 0 && <span title={others.join(', ')}>also for {others.length} other locale{others.length === 1 ? '' : 's'}</span>}
+          </div>
+          {counts.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {counts.map((c) => {
+                const parts = [`${c.label} ${c.percent}%`]
+                if (c.waiting) parts.push(`${n(c.waiting)} waiting`)
+                if (c.fuzzy) parts.push(`${n(c.fuzzy)} fuzzy`)
+                if (c.untranslated) parts.push(`${n(c.untranslated)} untranslated`)
+                const attention = !done && (c.waiting > 0 || c.fuzzy > 0)
+                return (
+                  <Badge key={c.label} asChild variant={attention ? 'default' : 'outline'}>
+                    <a target="_blank" rel="noreferrer" href={c.link}>{parts.join(' · ')}</a>
+                  </Badge>
+                )
+              })}
+            </div>
+          )}
+        </div>
+        <div className={ROW_ACTIONS}>
+          {newReplies > 0 && (
+            <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">
+              <MessageSquare aria-hidden="true" />{newReplies} new {newReplies === 1 ? 'reply' : 'replies'}
+            </Badge>
+          )}
+          <Button size="sm" variant="outline" onClick={onToggle}>
+            {done ? <><Undo2 aria-hidden="true" />Mark as waiting</> : <><Check aria-hidden="true" />Mark as done</>}
+          </Button>
+        </div>
       </div>
     </li>
   )

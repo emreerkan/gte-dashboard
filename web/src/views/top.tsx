@@ -3,6 +3,7 @@ import { ChangeStat, Stat } from '@/components/stat'
 import { PanelStatus } from '@/components/panel-status'
 import { CopyNames, RowCheckbox } from '@/components/selection-bar'
 import { Checkbox } from '@/components/ui/checkbox'
+import { PANEL_CARD, PANEL_HEADER } from '@/lib/panel-layout'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { Dashboard } from '@/hooks/use-dashboard'
@@ -32,8 +33,8 @@ function TopCard({ d, type }: { d: Dashboard; type: ProjectType }) {
   const p = d.extras?.top[type] ?? null
   const t = p?.data ?? null
   return (
-    <Card>
-      <CardHeader>
+    <Card className={PANEL_CARD}>
+      <CardHeader className={PANEL_HEADER}>
         <CardTitle><SourceLink href={panelSource(d.ui.locale!, { kind: 'top', type })}>Top 500 {type}</SourceLink></CardTitle>
         <CardDescription>By active installations.</CardDescription>
         <CardAction><PanelStatus panel={p} now={d.now()} paused={Boolean(d.pausedUntil)} readOnly={d.readOnly} minAgeMs={d.extras?.minAgeMs} onRefresh={() => d.refreshPanel(`stats:${type}`)} /></CardAction>
