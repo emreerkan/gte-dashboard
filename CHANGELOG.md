@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Fixed
+
+- Locale panels: the time left in the shared queue ignored the page ceiling. A locale refresh (6 pages) showed about 1 min, but its 6th page waits about 5 min for room. The estimate now follows the gap and both ceilings, and counts the requests sent in the last 5 minutes.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added
