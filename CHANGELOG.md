@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Fixed
+
+- The page had a main landmark inside another one, so screen readers announced two. It now has one.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added
