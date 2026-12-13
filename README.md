@@ -11,7 +11,9 @@ one-click links into translate.wordpress.org.
   (4.7.x and newer).
 - Each non-zero count links to that filter on translate.wordpress.org.
 - **Open requests** for the locale from the Polyglots site (unresolved posts), each
-  with the waiting / fuzzy counts of the plugin or theme it is about.
+  with the waiting / fuzzy counts of the plugin or theme it is about. It reads the newest 30
+  (3 feed pages); when the third page is full, the count shows "+" and the page says the older
+  ones are left out.
 - **Plugins and themes with waiting or fuzzy strings** (most first / oldest first). Most
   first reads every page of the list when it has at most 5 (24 projects each), one page after
   the other in the shared queue: the count and the string totals are then exact. Longer lists,
@@ -30,7 +32,8 @@ one-click links into translate.wordpress.org.
   the browser only). Hidden projects leave the table and every count.
 - **Mark as done**: each open request has a button that moves it to a Done list (per locale,
   kept in this browser's localStorage). The sidebar and overview count only the waiting ones. A done
-  request that gets new replies shows how many; a resolved request leaves the feed and its mark is dropped.
+  request that gets new replies shows how many; a resolved request leaves the feed and its mark is dropped
+  (not while the list is cut at 30, as a post past it may still be open).
 - **Row checkboxes**: every list (projects, requests, plugin and theme queues, top 500) has row
   checkboxes and a select-all box; Shift-click sets every row since the last clicked one. **Copy names** copies the selected project paths, one per line (`wp-themes/astra`, `meta/forums`). **Open selected** opens the selected rows in new tabs, 0.5 s apart,
   25 per press; the browser must allow pop-ups for the site, and rows it blocked stay selected. On

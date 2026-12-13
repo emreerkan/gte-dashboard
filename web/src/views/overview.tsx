@@ -45,7 +45,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
           </>
         ) : 'Loading…'}
         foot={coreFoot} alert={x.tabs.work > 0} />
-      <Summary d={d} view="requests" title="Open requests" value={x.requests ? String(x.requests.open) : '–'} unit="open"
+      <Summary d={d} view="requests" title="Open requests" value={x.requests ? `${x.requests.open}${x.requests.more ? '+' : ''}` : '–'} unit="open"
         detail={x.requests ? `${x.requests.noReply} without a reply${x.requests.done ? ` · ${x.requests.done} done` : ''}` : 'Press Load on the Requests page'} foot={age(extras?.requests)} alert={(x.requests?.noReply ?? 0) > 0} />
       <Summary d={d} view="plugins" title="Plugins" value={x.plugins ?? '–'} unit="with waiting or fuzzy strings"
         detail={queueDetail(x.pluginTotals, 'Plugins')} foot={age(extras?.waiting.plugins.most.data ? extras.waiting.plugins.most : extras?.waiting.plugins[ui.order])} />

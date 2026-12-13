@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Fixed
+
+- Open requests: a locale with more than 30 unresolved posts showed a plain "30" and lost the Done mark of a post past the 30 as if it were resolved. The count now shows "30+", the Requests page says the older ones are left out, and marks are kept while the list is cut.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added

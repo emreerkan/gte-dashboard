@@ -57,8 +57,11 @@ export type RequestView = Request & { counts: RequestCounts[] }
 /** next: what to work on when near and waiting are both empty (see nextUp). */
 export type TopSummary = { total: number; at90: number; at100: number; near: StatRow[]; waiting: StatRow[]; next: StatRow[]; change: { since: string; at90: number } | null }
 export type ExtrasView = {
-  /** listPending: the request list itself is loading (pending also covers the plugin counts, which can take minutes). */
-  requests: (Panel<RequestView[]> & { listPending: boolean }) | null
+  /**
+   * listPending: the request list itself is loading (pending also covers the plugin counts, which can take minutes).
+   * more: the last feed page read was full, so the tag has more unresolved posts than the list holds (the oldest are left out).
+   */
+  requests: (Panel<RequestView[]> & { listPending: boolean; more: boolean }) | null
   /** `pages`: the queue's page count (24 projects per page); `loaded`: pages in `data` (Most first follows up to 5); null until loaded. */
   waiting: Record<ProjectType, Record<Order, Panel<Card[]> & { pages: number | null; loaded: number | null; listPending: boolean }>>
   top: Record<ProjectType, Panel<TopSummary>>
@@ -224,6 +227,7 @@ export function createExtras(o: ExtrasOptions) {
       id,
       run: async () => {
         const all: Request[] = []
+        let more = false
         for (let page = 1; page <= FEED_MAX_PAGES; page++) {
           const url = `${MAKE_FEED}${info.wpLocale}/feed/?resolved=unresolved${page > 1 ? `&paged=${page}` : ''}`
           mk.spend()
@@ -239,7 +243,9 @@ export function createExtras(o: ExtrasOptions) {
           if (items === null) return true
           all.push(...items)
           if (items.length < FEED_PAGE) break
+          more = page === FEED_MAX_PAGES
         }
+        saveOk(`more:${id}`, more)
         saveOk(id, all)
         if (counts) queueRequestProjects(key, all)
         return true
@@ -452,7 +458,7 @@ export function createExtras(o: ExtrasOptions) {
       const reqId = `requests:${info.wpLocale}`
       return {
         requests: info.wpLocale
-          ? { ...panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:') || tr.busy(`projpage:${key}:`), (rs) => rs.map((r) => ({ ...r, counts: counts(r) }))), listPending: mk.has(reqId) }
+          ? { ...panel<Request[], RequestView[]>(reqId, EXTRAS_MAX_AGE.requests, mk.has(reqId) || tr.busy('project:') || tr.busy(`projpage:${key}:`), (rs) => rs.map((r) => ({ ...r, counts: counts(r) }))), listPending: mk.has(reqId), more: entry(`more:${reqId}`)?.data === true }
           : null,
         waiting: { plugins: waiting('plugins'), themes: waiting('themes') },
         top: { plugins: top(key, 'plugins'), themes: top(key, 'themes') },
