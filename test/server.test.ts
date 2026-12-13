@@ -88,6 +88,24 @@ test('unknown locale and path give 404 JSON', async () => {
   }
 })
 
+test('a locale slug of more than 3 letters (pirate) is read like any other', async () => {
+  const s = createStore(join(mkdtempSync(join(tmpdir(), 'gte-srv-')), 'store.json'))
+  const set = { locale: 'pirate', slug: 'default', name: 'Pirate', wp_locale: 'art_xpirate', current_count: 497, all_count: 8312, untranslated_count: 7532, waiting_count: 275, fuzzy_count: 14, percent_translated: 5 }
+  s.saveOk('wp/dev', parseAnswer(JSON.stringify({ translation_sets: [set] })), Date.now())
+  const ex = { ...extras, view: (k: string) => (k === 'pirate' ? { requests: null } : null) } as unknown as Extras
+  const srv = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store: s, refresher, extras: ex })
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r))
+  const p = (srv.address() as AddressInfo).port
+  try {
+    const r = await req('GET', '/gte-dashboard/api/status?locale=pirate', p)
+    assert.equal(r.status, 200)
+    assert.equal(JSON.parse(r.body).locale.wpLocale, 'art_xpirate')
+    assert.equal((await req('GET', '/gte-dashboard/api/extras?locale=pirate', p)).status, 200)
+  } finally {
+    srv.close()
+  }
+})
+
 test('refresh endpoints', async () => {
   calls.length = 0
   const a = await req('POST', '/gte-dashboard/api/refresh')
