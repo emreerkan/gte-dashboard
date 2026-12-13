@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Fixed
+
+- Pirate (`pirate`) was in the locale list but opened with "No translation sets found": the server took only locale slugs that start with 2 or 3 letters. It now takes up to 10.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added

@@ -54,9 +54,9 @@ const TYPES: Record<string, string> = {
 // style-src needs 'unsafe-inline' for style attributes (Radix positions popovers with them);
 // scripts stay 'self' only.
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-/** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, de/formal. */
+/** GlotPress locale slug, optionally followed by a set slug: tr, pt-br, art-xemoji, pirate, de/formal. */
 const SOURCE_RE = /^(all|requests|requests:feed|waiting:(plugins|themes):(most|oldest)|stats:(plugins|themes))$/
-const LOCALE_KEY_RE = /^[a-z]{2,3}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
+const LOCALE_KEY_RE = /^[a-z]{2,10}(-[a-z0-9]{1,10})*(\/[a-z0-9-]{1,20})?$/
 
 /**
  * The client IP. Behind the local proxy (LiteSpeed behind Cloudflare) the socket address is
