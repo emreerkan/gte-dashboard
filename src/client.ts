@@ -94,24 +94,26 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       await sleep(starts[kind][0] + c.windowMs - now())
     }
   }
-  /** Kinds of the calls asked for that have not started yet, in order. */
-  const waiting: RequestKind[] = []
+  /**
+   * The calls asked for that have not started yet, in order. Each one leaves the list when its first
+   * request starts, or when its call ends in any way (also a breaker or a throw), so no entry stays behind.
+   */
+  const waiting: { kind: RequestKind }[] = []
   let networkFailures = 0
   let queue: Promise<unknown> = Promise.resolve()
 
-  async function attempt(url: string): Promise<HttpResult> {
+  async function attempt(url: string, started: () => void): Promise<HttpResult> {
     let last: HttpResult = { ok: false, error: 'not attempted' }
     for (let i = 0; i < ATTEMPTS; i++) {
       if (networkFailures >= MAX_NETWORK_FAILURES) {
         // Report once, then reset: the caller pauses before the next call.
         networkFailures = 0
-        if (i === 0) waiting.shift()
         return { ok: false, error: `${name} unreachable; stopped after ${MAX_NETWORK_FAILURES} network failures`, breaker: true }
       }
       const wait = lastEnd + gapMs - now()
       if (wait > 0) await sleep(wait)
       await room(kindOf(url))
-      if (i === 0) waiting.shift()
+      started()
       starts[kindOf(url)].push(now())
       inFlight = true
       let retryAfter: number | undefined
@@ -143,8 +145,13 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
 
   return {
     get(url) {
-      waiting.push(kindOf(url))
-      const run = queue.then(() => attempt(url))
+      const item = { kind: kindOf(url) }
+      waiting.push(item)
+      const leave = () => {
+        const i = waiting.indexOf(item)
+        if (i !== -1) waiting.splice(i, 1)
+      }
+      const run = queue.then(() => attempt(url, leave)).finally(leave)
       queue = run.catch(() => undefined)
       return run
     },
@@ -153,7 +160,7 @@ export function createClient(deps: ClientDeps = {}, opts: ClientOptions = {}): C
       const past = { page: starts.page.slice(), api: starts.api.slice() }
       // The answer on its way counts as now.
       let end = inFlight ? now() : lastEnd
-      for (const kind of [...waiting, ...kinds]) {
+      for (const kind of [...waiting.map((w) => w.kind), ...kinds]) {
         let at = Math.max(from, end + gapMs)
         // As room(): while the last c[kind] starts are all in the window, wait until the oldest of them leaves it.
         const oldest = c ? past[kind].at(-c[kind]) : undefined

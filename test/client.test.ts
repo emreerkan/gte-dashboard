@@ -205,3 +205,16 @@ test('startAt: when the next calls start, counting the calls that still wait for
   await c
   assert.deepEqual(starts, [0, 10_000, 60_000])
 })
+
+test('startAt: a call that ends without starting (the wait throws) leaves no stale entry', async () => {
+  let t = 0
+  let fail = false
+  const fetch = (async () => new Response('{}', { status: 200 })) as unknown as typeof globalThis.fetch
+  const sleep = async (ms: number) => { if (fail) throw new Error('aborted'); t += ms }
+  const client = createClient({ fetch, sleep, now: () => t }, { gapMs: 10_000, ceiling: { api: 5, page: 5, windowMs: 60_000 } })
+  await client.get('https://example.test/locale/tr/a/')
+  fail = true
+  await assert.rejects(client.get('https://example.test/locale/tr/b/'))
+  fail = false
+  assert.equal(client.startAt(['page']), 10_000, 'only the new page: one gap after a, not two')
+})
