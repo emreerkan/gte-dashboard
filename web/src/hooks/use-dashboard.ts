@@ -294,19 +294,20 @@ export function useDashboard() {
     setDoneAll(next)
   }, [])
 
-  // A resolved request leaves the feed: forget its mark (only after a load without an error).
+  // A resolved request leaves the feed: forget its mark (only after a load without an error, and not while the list is cut).
   // Keyed on the link list only: a locale change keeps the old list until `extras` is reset, so it never prunes the new locale with the old feed.
   const openLinks = extras?.requests?.error ? null : extras?.requests?.data?.map((r) => r.link) ?? null
   const openKey = openLinks?.join('\n') ?? null
+  const cut = extras?.requests?.more === true
   useEffect(() => {
     const key = localeRef.current
     if (!key || openKey === null) return
     const stored = readDone()
-    const next = pruneDone(stored, key, openKey === '' ? [] : openKey.split('\n'))
+    const next = pruneDone(stored, key, openKey === '' ? [] : openKey.split('\n'), cut)
     if (next === stored) return
     writeDone(next as DoneMap)
     setDoneAll(next)
-  }, [openKey])
+  }, [openKey, cut])
 
   // The open view's old panels refresh by themselves (Plugins, Themes, Top 500), once a person uses the page.
   useEffect(() => {

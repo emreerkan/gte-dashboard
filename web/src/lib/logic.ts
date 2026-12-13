@@ -327,8 +327,14 @@ export function toggleDone(stored: unknown, key: string, link: string, comments:
   return base
 }
 
-/** Drop the marks of requests that are no longer open (resolved); the same object when nothing changes. */
-export function pruneDone<T>(stored: T, key: string, open: string[]): T | DoneMap {
+/**
+ * Drop the marks of requests that are no longer open (resolved); the same object when nothing changes.
+ * `cut`: the list holds only the newest posts, so a post missing from it may still be open: keep every mark.
+ * (Pruning only marks newer than the oldest shown post would need the post date in each mark; a kept mark of a
+ * resolved post is never shown or counted, and goes at the first load that is not cut.)
+ */
+export function pruneDone<T>(stored: T, key: string, open: string[], cut = false): T | DoneMap {
+  if (cut) return stored
   const marks = doneFor(stored, key)
   const keep = new Set(open)
   const gone = Object.keys(marks).filter((l) => !keep.has(l))

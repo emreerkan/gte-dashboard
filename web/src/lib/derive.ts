@@ -16,7 +16,8 @@ export function derive(status: Status | null, extras: Extras | null, branches: '
     /** The rows in this branch view, hidden ones too (for the list editor). */
     shown,
     tabs: countTabs(rows),
-    requests: split ? { open: split.waiting.length, noReply: split.waiting.filter((r) => r.comments === 0).length, done: split.done.length } : null,
+    /** more: the list is cut, so `open` is a lower bound ("30+"). */
+    requests: split ? { open: split.waiting.length, noReply: split.waiting.filter((r) => r.comments === 0).length, done: split.done.length, more: extras?.requests?.more === true } : null,
     plugins: queueCount(queuePanel(extras, 'plugins', order)),
     themes: queueCount(queuePanel(extras, 'themes', order)),
     /** Strings of the core rows in this view (hidden rows left out). */

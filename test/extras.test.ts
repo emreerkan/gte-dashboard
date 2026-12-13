@@ -336,6 +336,34 @@ test('requests:feed refreshes the request list only: no API calls for the plugin
   assert.equal(h.x.refresh('tr', 'requests:feed'), 'fresh')
 })
 
+// A synthetic unresolved-requests feed of `total` posts, 10 per page; past the last page, 404 (as WordPress answers).
+const feedOf = (total: number) => (url: string): HttpResult => {
+  if (!url.includes('make.wordpress.org')) return defaultRespond(url)
+  const page = Number(/[?&]paged=(\d+)/.exec(url)?.[1] ?? 1)
+  const ids = Array.from({ length: total }, (_, i) => i + 1).slice((page - 1) * 10, page * 10)
+  if (ids.length === 0) return { ok: false, status: 404, error: 'HTTP 404' }
+  return ok(`<rss><channel>${ids.map((i) => `<item><title>R${i}</title><link>https://make.wordpress.org/polyglots/r${i}/</link><pubDate>Mon, 01 Dec 2026 00:00:00 GMT</pubDate><slash:comments>0</slash:comments></item>`).join('')}</channel></rss>`)
+}
+
+test('requests: 10 full feed pages mark the list as cut (more posts than shown)', async () => {
+  const h = setup(feedOf(104))
+  h.x.refresh('tr', 'requests:feed')
+  await h.x.idle()
+  assert.equal(h.urls.length, 10, 'at most 10 feed pages')
+  const p = h.x.view('tr')!.requests!
+  assert.equal(p.data!.length, 100)
+  assert.equal(p.more, true)
+})
+
+test('requests: a list past 3 pages is read to its end and is not cut', async () => {
+  const h = setup(feedOf(34))
+  h.x.refresh('tr', 'requests:feed')
+  await h.x.idle()
+  assert.equal(h.urls.length, 4)
+  const p = h.x.view('tr')!.requests!
+  assert.deepEqual([p.data!.length, p.more], [34, false])
+})
+
 test('requestCounts page: one locale page per plugin instead of 4 API calls', async () => {
   const h = setup(defaultRespond, { requestCounts: 'page' })
   assert.equal(h.x.refresh('tr', 'requests'), 'queued')

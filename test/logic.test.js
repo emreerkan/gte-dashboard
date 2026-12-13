@@ -344,6 +344,13 @@ test('pruneDone: forgets marks of requests that are no longer open, for that loc
   assert.equal(pruneDone(s, 'tr', ['https://x/1', 'https://x/2']), s, 'unchanged: the same object')
 })
 
+test('pruneDone: a cut list (more posts than shown) keeps every mark; a full list still prunes', () => {
+  const s = { tr: { 'https://x/31': { at: 1, comments: 0 }, 'https://x/2': { at: 1, comments: 0 } } }
+  // x/31 is past the shown 30, still unresolved: its mark must stay.
+  assert.equal(pruneDone(s, 'tr', ['https://x/1', 'https://x/2'], true), s, 'cut: unchanged, the same object')
+  assert.deepEqual(pruneDone(s, 'tr', ['https://x/1', 'https://x/2'], false), { tr: { 'https://x/2': { at: 1, comments: 0 } } }, 'not cut: x/31 is resolved')
+})
+
 test('splitRequests: waiting first, then done; a new reply after done is flagged', () => {
   const marks = { 'https://x/2': { at: 1, comments: 1 }, 'https://x/3': { at: 1, comments: 4 } }
   const s = splitRequests([req('https://x/1'), req('https://x/2', 3), req('https://x/3', 4)], marks)
@@ -354,7 +361,8 @@ test('splitRequests: waiting first, then done; a new reply after done is flagged
 test('derive counts only the requests that are not done', () => {
   const extras = { requests: { data: [req('https://x/1'), req('https://x/2', 1), req('https://x/3')] }, waiting: { plugins: { most: { data: null } }, themes: { most: { data: null } } } }
   const x = derive(null, extras, 'all', 'most', [], { 'https://x/1': { at: 1, comments: 0 } })
-  assert.deepEqual(x.requests, { open: 2, noReply: 1, done: 1 })
+  assert.deepEqual(x.requests, { open: 2, noReply: 1, done: 1, more: false })
+  assert.equal(derive(null, { ...extras, requests: { ...extras.requests, more: true } }, 'all', 'most').requests.more, true, 'a cut list')
 })
 
 test('setDone: marks several requests done or waiting at once; a mark keeps its first time', () => {

@@ -26,7 +26,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
   const items: Item[] = [
     { view: 'overview', label: 'Overview', icon: <LayoutDashboard /> },
     { view: 'core', label: 'Projects', icon: <Gauge />, badge: status ? String(x.tabs.work) : null, alert: x.tabs.work > 0 },
-    { view: 'requests', label: 'Requests', icon: <Inbox />, badge: x.requests ? String(x.requests.open) : null, alert: (x.requests?.noReply ?? 0) > 0 },
+    { view: 'requests', label: 'Requests', icon: <Inbox />, badge: x.requests ? `${x.requests.open}${x.requests.more ? '+' : ''}` : null, alert: (x.requests?.noReply ?? 0) > 0 },
     { view: 'plugins', label: 'Plugins', icon: <Plug />, badge: x.plugins },
     { view: 'themes', label: 'Themes', icon: <Palette />, badge: x.themes },
     { view: 'top', label: 'Top 500', icon: <Trophy /> },
