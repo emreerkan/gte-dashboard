@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-13
+
+### Fixed
+
+- Mobile: on Requests, Plugins, Themes and Top 500 the panel description used only part of the width, beside the update time. On a narrow panel it now uses the full width, and the update time goes below it. On Requests, "Mark as done" goes to its own line below each request.
+
 ## [0.14.2] - 2026-12-13
 
 ### Fixed
@@ -211,7 +217,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.3...HEAD
+[0.14.3]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.13.0...v0.14.0
