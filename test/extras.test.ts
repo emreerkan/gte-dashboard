@@ -345,22 +345,23 @@ const feedOf = (total: number) => (url: string): HttpResult => {
   return ok(`<rss><channel>${ids.map((i) => `<item><title>R${i}</title><link>https://make.wordpress.org/polyglots/r${i}/</link><pubDate>Mon, 01 Dec 2026 00:00:00 GMT</pubDate><slash:comments>0</slash:comments></item>`).join('')}</channel></rss>`)
 }
 
-test('requests: 3 full feed pages mark the list as cut (more posts than shown)', async () => {
-  const h = setup(feedOf(34))
+test('requests: 10 full feed pages mark the list as cut (more posts than shown)', async () => {
+  const h = setup(feedOf(104))
   h.x.refresh('tr', 'requests:feed')
   await h.x.idle()
-  assert.equal(h.urls.length, 3, 'still at most 3 feed pages')
+  assert.equal(h.urls.length, 10, 'at most 10 feed pages')
   const p = h.x.view('tr')!.requests!
-  assert.equal(p.data!.length, 30)
+  assert.equal(p.data!.length, 100)
   assert.equal(p.more, true)
 })
 
-test('requests: a list that ends within 3 pages is not cut', async () => {
-  const h = setup(feedOf(24))
+test('requests: a list past 3 pages is read to its end and is not cut', async () => {
+  const h = setup(feedOf(34))
   h.x.refresh('tr', 'requests:feed')
   await h.x.idle()
+  assert.equal(h.urls.length, 4)
   const p = h.x.view('tr')!.requests!
-  assert.deepEqual([p.data!.length, p.more], [24, false])
+  assert.deepEqual([p.data!.length, p.more], [34, false])
 })
 
 test('requestCounts page: one locale page per plugin instead of 4 API calls', async () => {

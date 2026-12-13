@@ -25,12 +25,13 @@ export const EXTRAS_MIN_AGE = 2 * MIN
 export const BUDGET_PER_HOUR = 120
 /** Enough for every panel of about 30 locales at once (duplicates are never queued). */
 const MAX_QUEUE = 300
-/** The night run's upper estimate for one locale: 3 feed pages, 8 request plugins x 4, 4 lists (+4 more pages for each Most first list), 2 stats. */
+/** The night run's upper estimate of translate.wordpress.org requests for one locale (feed pages go to make.wordpress.org and are not in it): 8 request plugins x 4, 4 lists (+4 more pages for each Most first list), 2 stats. */
 const LOCALE_COST = 48
 /** Requests per hour the night run leaves for people's button presses. */
 const PEOPLE_RESERVE = 40
 const FEED_PAGE = 10
-const FEED_MAX_PAGES = 3
+/** 100 posts: enough for almost every locale. Feed pages go to make.wordpress.org, not to translate.wordpress.org. */
+const FEED_MAX_PAGES = 10
 /** Each plugin costs 4 API requests (one per sub-project), or 1 locale page with `requestCounts: 'page'`. */
 const MAX_REQUEST_PROJECTS = 8
 const HISTORY_DAYS = 90

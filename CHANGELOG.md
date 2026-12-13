@@ -11,7 +11,7 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ### Fixed
 
-- Open requests: a locale with more than 30 unresolved posts showed a plain "30" and lost the Done mark of a post past the 30 as if it were resolved. The count now shows "30+", the Requests page says the older ones are left out, and marks are kept while the list is cut.
+- Open requests: the list stopped at 30 posts (3 feed pages), so the oldest requests of a busy locale were not listed and their Done marks were deleted as if they were resolved. The list now reads up to 10 feed pages (100 posts) until the feed ends. Past 100, the count shows "100+", the Requests page says the older ones are left out, and the marks are kept.
 ## [0.14.1] - 2026-12-13
 
 ### Fixed
