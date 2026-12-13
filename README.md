@@ -224,7 +224,9 @@ Thank you to everyone who has improved the GTE dashboard:
   - one main landmark for screen readers instead of a main inside a main
     ([#3](https://github.com/emreerkan/gte-dashboard/pull/3));
   - the queue time estimate of the locale panels following the page ceiling
-    ([#4](https://github.com/emreerkan/gte-dashboard/pull/4)).
+    ([#4](https://github.com/emreerkan/gte-dashboard/pull/4));
+  - Open requests past the first 30 posts, and Done marks kept for posts past
+    the list ([#5](https://github.com/emreerkan/gte-dashboard/pull/5)).
 
 ## License
 

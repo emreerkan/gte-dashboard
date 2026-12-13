@@ -9,9 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-13
+
 ### Fixed
 
 - Open requests: the list stopped at 30 posts (3 feed pages), so the oldest requests of a busy locale were not listed and their Done marks were deleted as if they were resolved. The list now reads up to 10 feed pages (100 posts) until the feed ends. Past 100, the count shows "100+", the Requests page says the older ones are left out, and the marks are kept.
+
 ## [0.14.1] - 2026-12-13
 
 ### Fixed
@@ -208,7 +211,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.12.1...v0.13.0
