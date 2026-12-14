@@ -5,7 +5,7 @@ const DAY = 86_400_000
 /** Blocks (429, 403, …) in 24 h that stop every refresh. */
 export const BLOCK_LIMIT = 3
 /** Default length of a stop that ends on its own. */
-export const STOP_MS = DAY
+export const STOP_MS = 2 * 3_600_000
 
 /**
  * `blocks`: times of the blocks in the last 24 h. `hard`: the times of those that were not a 429

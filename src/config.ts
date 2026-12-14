@@ -45,8 +45,8 @@ const CEILING_MAX = 20
 export const LOCALE_MIN_AGE_MS = 15 * 60_000
 /** After a failed run (429, 5xx, network), no upstream request for at least this long. */
 export const PAUSE_MS = 900_000
-/** The pause grows with each pause in the last 24 h: 15, 30, 60, then 120 min. */
-export const PAUSE_STEPS_MS = [PAUSE_MS, 2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
+/** The pause grows with each pause in the last 24 h: 30, 60, then 120 min. */
+export const PAUSE_STEPS_MS = [2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
 export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page'; ownerIps: string[]; coreLockMs: number; ceilingApi: number; ceilingPages: number; stopMs: number } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
@@ -78,7 +78,7 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     ceilingApi: ceiling(e.CEILING_API_PER_5MIN, CEILING.api),
     ceilingPages: ceiling(e.CEILING_PAGES_PER_5MIN, CEILING.page),
     // How long an automatic stop (3 blocks in 24 h, all 429) lasts before refresh comes back on its own.
-    stopMs: hours(e.STOP_HOURS, 24),
+    stopMs: hours(e.STOP_HOURS, 2),
   }
 }
 

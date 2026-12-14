@@ -104,11 +104,11 @@ test('429 pauses all fetches for max(15 min, Retry-After)', async () => {
   assert.ok(h.fetched().length > 2, 'fetches resume after the pause')
 })
 
-test('short Retry-After still pauses 15 min', async () => {
+test('short Retry-After still pauses 30 min', async () => {
   const h = setup(['a'], () => ({ ok: false, status: 503, error: 'HTTP 503' }))
   h.r.onPageView()
   await h.r.idle()
-  assert.equal(h.r.state().pausedUntil, h.clock.get() + 15 * MIN)
+  assert.equal(h.r.state().pausedUntil, h.clock.get() + 30 * MIN)
 })
 
 test('404 marks the row and continues', async () => {
@@ -130,7 +130,7 @@ test('state reports running and queue length', async () => {
   assert.deepEqual(h.r.state(), idle)
 })
 
-test('real client + refresher: 429 with Retry-After 600 sends one request, pauses 15 min', async () => {
+test('real client + refresher: 429 with Retry-After 600 sends one request, pauses 30 min', async () => {
   const { createClient } = await import('../src/client.ts')
   let t = T0
   let calls = 0
@@ -144,7 +144,7 @@ test('real client + refresher: 429 with Retry-After 600 sends one request, pause
   r.onPageView()
   await r.idle()
   assert.equal(calls, 1)
-  assert.equal(r.state().pausedUntil, T0 + 15 * MIN)
+  assert.equal(r.state().pausedUntil, T0 + 30 * MIN)
 })
 
 test('real client + refresher: Retry-After 3600 pauses 1 h', async () => {
@@ -164,7 +164,7 @@ test('403 is a block: pause, and page views send nothing more', async () => {
   h.r.onPageView()
   await h.r.idle()
   assert.equal(h.fetched().length, 1)
-  assert.equal(h.r.state().pausedUntil, h.clock.get() + 15 * MIN)
+  assert.equal(h.r.state().pausedUntil, h.clock.get() + 30 * MIN)
   for (let i = 0; i < 5; i++) { h.r.onPageView(); h.r.refreshAll() }
   await h.r.idle()
   assert.equal(h.fetched().length, 1)

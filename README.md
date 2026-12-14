@@ -110,14 +110,14 @@ at once: requests start again with a button press or the next scheduled night ru
 The automatic stop: the third block (429, 401/403/407/451) from a wordpress.org host within 24
 hours switches the service to read-only behavior by itself, writes `DATA_DIR/stop.json` and
 logs it. The page explains it. The stop survives restarts. If all blocks in the last 24 hours
-were 429s, the stop ends on its own after `STOP_HOURS` (`resumeAt` in `stop.json`; edit it to
+were 429s, the stop ends on its own after `STOP_HOURS` (default 2 hours; `resumeAt` in `stop.json`; edit it to
 end the stop sooner or later); the file and its block times stay. If one was a 401/403/407/451,
 only the owner clears it: stop the service, delete `stop.json` and start it again.
 
 Upstream politeness: User-Agent `Mozilla/5.0 (compatible; gte-dashboard; +<PUBLIC_URL>)`, or
 `Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
 is not retried: all requests pause. The pause grows with each pause in the last 24 hours:
-15, 30, 60, then 120 minutes; after a day without one it starts at 15 minutes again. The
+30, 60, then 120 minutes; after a day without one it starts at 30 minutes again. The
 limit of translate.wordpress.org gets stricter after repeated 429s, so a fixed short pause
 would only lead to the next one. translate.wordpress.org sends no `Retry-After` with its
 429s (every one logged so far); if a longer one ever comes, it is honoured.
@@ -183,7 +183,7 @@ Environment:
 | `REQUEST_COUNTS` | `page` | where the Requests panel gets a plugin's counts (up to 8 plugins per press). `page`: 1 locale page per plugin (HTML: the 4 sub-projects for that locale). `api`: 4 API calls per plugin (one per sub-project; answers are shared by every locale). Themes always use the API (1 call). The HTML can change without notice: if the parser fails, that plugin shows no counts and the log has `extras: projpage:…: source changed`; set `api` and restart |
 | `GAP_MS` | `10000` | pause between upstream requests; can only be raised (a host whose IP gets 429s needs more) |
 | `CORE_LOCK_H` | `6` | core lock in hours: no button refreshes core data of the default view younger than this; at least 1 |
-| `STOP_HOURS` | `24` | how long an automatic stop lasts when all its blocks were 429s; at least 1 |
+| `STOP_HOURS` | `2` | how long an automatic stop lasts when all its blocks were 429s; at least 1 |
 | `CEILING_API_PER_5MIN` | `20` | most API calls to translate.wordpress.org in any 5 minutes; 1 to 20 |
 | `CEILING_PAGES_PER_5MIN` | `5` | most HTML pages (`/locale/...`) from translate.wordpress.org in any 5 minutes, counted apart from API calls; 1 to 20 |
 

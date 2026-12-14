@@ -25,7 +25,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
  * State for one upstream host, shared by every queue that talks to it:
  * - the pause: after a block (429, 403, …), 5xx after retries or a network failure, nothing
  *   is sent to the host for max(step, Retry-After). The step grows with each pause in the
- *   last 24 h (PAUSE_STEPS_MS: 15, 30, 60, then 120 min), so a host that keeps limiting us
+ *   last 24 h (PAUSE_STEPS_MS: 30, 60, then 120 min), so a host that keeps limiting us
  *   gets longer and longer breaks; a quiet day starts again at the first step;
  * - the time of the last request, so the client's gap also holds across a restart;
  * - the extras budget (request times in the last hour).

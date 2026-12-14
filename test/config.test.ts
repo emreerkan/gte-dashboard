@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 24 * 3_600_000 })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 2 * 3_600_000 })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -73,8 +73,8 @@ test('CEILING_API_PER_5MIN and CEILING_PAGES_PER_5MIN: 1 to 20; defaults 20 API 
   assert.equal(env({ CEILING_PAGES_PER_5MIN: 'x' }).ceilingPages, 5)
 })
 
-test('STOP_HOURS: how long an automatic stop lasts; at least 1 h, default 24 h', () => {
+test('STOP_HOURS: how long an automatic stop lasts; at least 1 h, default 2 h', () => {
   assert.equal(env({ STOP_HOURS: '12' }).stopMs, 12 * 3_600_000)
   assert.equal(env({ STOP_HOURS: '0' }).stopMs, 3_600_000)
-  assert.equal(env({ STOP_HOURS: 'x' }).stopMs, 24 * 3_600_000)
+  assert.equal(env({ STOP_HOURS: 'x' }).stopMs, 2 * 3_600_000)
 })

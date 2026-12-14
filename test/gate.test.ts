@@ -52,7 +52,7 @@ test('roomAt: when the hourly count drops below a limit; null while there is roo
   assert.equal(g.roomAt(4), null)
 })
 
-test('stepped pause: 15, 30, 60, then 120 min for each pause within 24 h', () => {
+test('stepped pause: 30, 60, then 120 min for each pause within 24 h', () => {
   const { g, clock } = setup()
   const steps: number[] = []
   let t = T0
@@ -62,18 +62,18 @@ test('stepped pause: 15, 30, 60, then 120 min for each pause within 24 h', () =>
     steps.push((g.pausedUntil()! - t) / MIN)
     t = g.pausedUntil()! + MIN // the next 429 comes soon after the pause ends
   }
-  assert.deepEqual(steps, [15, 30, 60, 120, 120])
+  assert.deepEqual(steps, [30, 60, 120, 120, 120])
 })
 
-test('stepped pause: after 24 h without a pause it starts at 15 min again', () => {
+test('stepped pause: after 24 h without a pause it starts at 30 min again', () => {
   const { g, clock } = setup()
   g.pause()
-  clock.set(T0 + 20 * MIN)
+  clock.set(T0 + 40 * MIN)
   g.pause()
-  assert.equal(g.pausedUntil(), T0 + 50 * MIN, 'second within 24 h: 30 min')
-  clock.set(T0 + 20 * MIN + 24 * 60 * MIN + 1)
+  assert.equal(g.pausedUntil(), T0 + 100 * MIN, 'second within 24 h: 60 min')
+  clock.set(T0 + 40 * MIN + 24 * 60 * MIN + 1)
   g.pause()
-  assert.equal(g.pausedUntil(), T0 + 20 * MIN + 24 * 60 * MIN + 1 + 15 * MIN, 'both earlier pauses are older than 24 h')
+  assert.equal(g.pausedUntil(), T0 + 40 * MIN + 24 * 60 * MIN + 1 + 30 * MIN, 'both earlier pauses are older than 24 h')
 })
 
 test('stepped pause: a longer Retry-After still wins', () => {
@@ -88,7 +88,7 @@ test('stepped pause: the pause count survives a restart', () => {
   const saved = a.saves.at(-1)!.s
   const b = setup({ ...saved, pausedUntil: null })
   b.g.pause()
-  assert.equal(b.g.pausedUntil(), T0 + 30 * MIN, 'the second pause of the day')
+  assert.equal(b.g.pausedUntil(), T0 + 60 * MIN, 'the second pause of the day')
 })
 
 test('a pause for a block status (429, 403, …) calls onBlock; 5xx, network and parse pauses do not', () => {
