@@ -295,13 +295,17 @@ export function createExtras(o: ExtrasOptions) {
     }
   }
 
-  /** `keep: false`: the data goes only to `after` (a later page of a list), not under its own id. */
-  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void, keep = true): Task {
+  /**
+   * `keep: false`: the data goes only to `after` (a later page of a list), not under its own id.
+   * `fresh: false`: no cache-busting parameter, so the edge cache can answer (the Top 500 stats pages:
+   * 500 rows each, old only after 6 h, and every 429 since 2026-12-13 came on them).
+   */
+  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void, keep = true, fresh = true): Task {
     return {
       id,
       run: async () => {
         // translate.wordpress.org has a page cache (x-nc): without this, a refresh can save a minutes-old copy.
-        const body = await fetchText(o.translate, tr, id, `${url}${url.includes('?') ? '&' : '?'}_=${now()}`)
+        const body = await fetchText(o.translate, tr, id, fresh ? `${url}${url.includes('?') ? '&' : '?'}_=${now()}` : url)
         if (body === false) return false
         if (body === null) return true
         const data = parsed(id, () => parse(body))
@@ -415,7 +419,7 @@ export function createExtras(o: ExtrasOptions) {
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
         if (!old(id, minAge)) return 'fresh'
-        return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows))) ? 'queued' : 'busy'
+        return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows), true, false)) ? 'queued' : 'busy'
       }
       return 'unknown'
     },

@@ -425,16 +425,20 @@ test('force (owner): a panel younger than the minimum age is queued again', asyn
   await h.x.idle()
 })
 
-test('locale pages bypass the edge cache: a _=<time> parameter on every page URL', async () => {
+test('locale pages bypass the edge cache (a _=<time> parameter), except the Top 500 stats pages', async () => {
   const h = setup(defaultRespond, { requestCounts: 'page' })
   h.x.refresh('tr', 'waiting:plugins:most')
   h.x.refresh('tr', 'stats:plugins')
+  h.x.refresh('tr', 'stats:themes')
   h.x.refresh('tr', 'requests')
   await h.x.idle()
   const pages = h.raw.filter((u) => u.startsWith('https://translate.wordpress.org/locale/'))
-  assert.ok(pages.length >= 3, pages.join('\n'))
-  for (const u of pages) assert.match(u, /[?&]_=\d+$/, u)
-  assert.ok(pages.some((u) => u.includes('?filter=strings-waiting-and-fuzzy&_=')))
+  const stats = pages.filter((u) => u.includes('/stats/'))
+  const others = pages.filter((u) => !u.includes('/stats/'))
+  assert.deepEqual(stats, ['https://translate.wordpress.org/locale/tr/default/stats/plugins/', 'https://translate.wordpress.org/locale/tr/default/stats/themes/'], 'stats: the cached copy is fine (old only after 6 h)')
+  assert.ok(others.length >= 2, others.join('\n'))
+  for (const u of others) assert.match(u, /[?&]_=\d+$/, u)
+  assert.ok(others.some((u) => u.includes('?filter=strings-waiting-and-fuzzy&_=')))
 })
 
 // A synthetic queue page: one card per slug, and a paging block when there is more than one page.

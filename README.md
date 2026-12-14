@@ -64,7 +64,8 @@ for 50 s (a countdown shows it), and at most 5 projects of one IP wait or run in
 the core lock holds, the page disables Refresh core data and shows when it opens again. All
 requests to translate.wordpress.org together stay at most 20 API calls (`CEILING_API_PER_5MIN`) and 5 HTML pages (`CEILING_PAGES_PER_5MIN`) in any 5 minutes, counted separately. The default view goes first. The server refreshes in the background
 through one serial queue: one request at a time, at least 10 s apart (`GAP_MS`), with a
-cache-busting query. One API answer holds every locale, so one GTE's refresh updates the
+cache-busting query (not for the Top 500 stats pages: they are read through the edge cache, as
+they are large and old only after 6 hours). One API answer holds every locale, so one GTE's refresh updates the
 data for everyone. The page shows the progress and an estimate of the time left, in the
 sidebar and above the projects table, and marks core data older than 15 minutes as "Old".
 While a core refresh runs, the rows that wait for it are lighter, but stay usable: a run can
