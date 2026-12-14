@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-14
+
+### Changed
+
+- Plugin and theme queues: the waiting-list pages (page 1 and the later pages of Most first) are read without the cache-busting `_=` parameter too, so translate.wordpress.org can answer from its edge cache. A 429 came on page 3 of a queue at 5 pages in 60 minutes. Only the plugin pages of the Requests panel keep the parameter.
+
 ## [0.16.1] - 2026-12-14
 
 ### Changed
@@ -242,7 +248,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.0...v0.15.1
