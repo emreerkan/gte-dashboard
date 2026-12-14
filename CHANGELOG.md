@@ -9,6 +9,13 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-14
+
+### Changed
+
+- The pause after a block grows 30, 60, then 120 minutes within 24 hours (was 15, 30, 60, then 120).
+- The automatic stop after 3 blocks of 429s in 24 hours lasts 2 hours by default (`STOP_HOURS`, was 24). A 403 (or 401/407/451) among the blocks still needs the owner.
+
 ## [0.15.1] - 2026-12-14
 
 ### Changed
@@ -229,7 +236,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.3...v0.15.0
 [0.14.3]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...v0.14.3
