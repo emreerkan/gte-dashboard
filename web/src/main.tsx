@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App.tsx'
 import './index.css'
 
-// The colour theme: public/theme.js before the first paint, then useTheme (ThemeSwitcher).
+// The colour theme: public/theme.js before the first paint, then useTheme (SettingsMenu).
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

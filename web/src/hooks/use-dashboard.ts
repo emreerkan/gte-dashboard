@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AUTO_REFRESH_KEY, parseAutoRefresh, storeAutoRefresh } from '@/lib/auto-refresh'
 import { api, type Source } from '@/lib/api'
 import { activePause, autoPanels, doneFor, recentFrom, removeRecent, visitRecent, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
@@ -20,6 +21,11 @@ const storedLocale = {
   set(v: string): void { try { localStorage.setItem(LOCALE_KEY, v) } catch { /* not kept */ } },
   clear(v: string): void { try { if (localStorage.getItem(LOCALE_KEY) === v) localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to clear */ } },
   forget(): void { try { localStorage.removeItem(LOCALE_KEY) } catch { /* nothing to forget */ } },
+}
+
+/** The person's auto refresh choice; this browser only (on by default). */
+function readAutoRefresh(): boolean {
+  try { return parseAutoRefresh(localStorage.getItem(AUTO_REFRESH_KEY)) } catch { return true }
 }
 
 /** The person's hidden projects per locale (their personal list); this browser only. */
@@ -98,6 +104,10 @@ export function useDashboard() {
   const localeRef = useRef(ui.locale)
   /** From the server (AUTO_REFRESH); off until the first status answer says otherwise. */
   const autoRefresh = useRef(false)
+  /** The person's choice in the header menu: off stops every refresh the page sends by itself. */
+  const [autoOn, setAutoOn] = useState(readAutoRefresh)
+  const autoOnRef = useRef(autoOn)
+  autoOnRef.current = autoOn
   /** A person has interacted with the page (crawlers and untouched tabs never refresh a panel by themselves). */
   const [interacted, setInteracted] = useState(false)
   /** Automatic panel refreshes already tried: `locale|source` -> time. */
@@ -201,12 +211,12 @@ export function useDashboard() {
     autoRefresh.current = status?.autoRefresh ?? false
   }, [status?.autoRefresh])
 
-  // Core data (only with AUTO_REFRESH): refresh old data after a person interacts (crawlers never trigger it).
+  // Core data (only with AUTO_REFRESH and the person's auto refresh on): refresh old data after a person interacts (crawlers never trigger it).
   useEffect(() => {
     const onInteraction = () => {
       setInteracted(true)
       const t = Date.now()
-      if (!autoRefresh.current || document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
+      if (!autoRefresh.current || !autoOnRef.current || document.hidden || !viewDue(lastView.current, t, VIEW_EVERY_MS)) return
       lastView.current = t
       api.view().then(() => { statusTimer.current = window.setTimeout(loadStatus, 1000) }, () => {})
     }
@@ -243,9 +253,16 @@ export function useDashboard() {
       if (e.key === HIDDEN_KEY) setHiddenAll(readHidden())
       if (e.key === DONE_KEY) setDoneAll(readDone())
       if (e.key === RECENT_KEY) setRecentStored(readRecent())
+      if (e.key === AUTO_REFRESH_KEY) setAutoOn(readAutoRefresh())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  const setAutoRefresh = useCallback((on: boolean) => {
+    const v = storeAutoRefresh(on)
+    try { if (v === null) localStorage.removeItem(AUTO_REFRESH_KEY); else localStorage.setItem(AUTO_REFRESH_KEY, v) } catch { /* this tab only */ }
+    setAutoOn(on)
   }, [])
 
   const toggleProject = useCallback((path: string) => {
@@ -309,10 +326,10 @@ export function useDashboard() {
     setDoneAll(next)
   }, [openKey, cut])
 
-  // The open view's old panels refresh by themselves (Plugins, Themes, Top 500), once a person uses the page.
+  // The open view's old panels refresh by themselves (Plugins, Themes, Top 500), once a person uses the page and while auto refresh is on.
   useEffect(() => {
     const key = ui.locale
-    if (!key || !interacted || readOnly || document.hidden || !extras) return
+    if (!key || !autoOn || !interacted || readOnly || document.hidden || !extras) return
     let tried = autoTried.current.get(key)
     if (!tried) autoTried.current.set(key, (tried = new Map()))
     const t = Date.now() + skew
@@ -320,7 +337,7 @@ export function useDashboard() {
     if (due.length === 0) return
     for (const s of due) tried.set(s, t)
     void Promise.all(due.map((s) => api.refreshPanel(key, s as Source).catch(() => undefined))).then(() => loadExtras())
-  }, [ui.locale, ui.view, ui.order, interacted, readOnly, extras, pausedUntil, skew, loadExtras])
+  }, [ui.locale, ui.view, ui.order, autoOn, interacted, readOnly, extras, pausedUntil, skew, loadExtras])
 
   const refreshPanel = useCallback(async (source: Source) => {
     const key = localeRef.current
@@ -355,7 +372,7 @@ export function useDashboard() {
 
   /** Load the locale data again now (Developer mode changed what the server sends). */
   const reload = useCallback(() => { void loadStatus(); void loadExtras() }, [loadStatus, loadExtras])
-  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject }
+  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject, autoRefresh: autoOn, setAutoRefresh }
 }
 
 function anyPending(x: Extras): boolean {

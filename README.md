@@ -44,7 +44,9 @@ one-click links into translate.wordpress.org.
   chip. The picker stays A–Z.
 - The page opens the last locale used in this browser when the URL has none; the logo
   forgets it and goes back to the start page.
-- Light, dark or system colour theme; the choice is kept in the browser.
+- **Settings menu** (top right): light, dark or system colour theme, and **Auto refresh** (on by
+  default). With Auto refresh off, the page sends no refresh request by itself; the refresh buttons
+  still work. Both choices are kept in the browser.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 
@@ -138,7 +140,7 @@ The locale panels (requests, plugin and theme queues, top 500) refresh by themse
 in one case: when a person who has used the page (a click, a key, a scroll) opens the Requests,
 Plugins, Themes or Top 500 view, its panels older than 15 minutes refresh (the shown order of a
 queue; both top 500 lists; for Requests only the feed, because the plugin counts cost up to 8
-more requests and stay on the button), each at most once every 15 minutes. The overview stays manual.
+more requests and stay on the button), each at most once every 15 minutes, and only while Auto refresh in the settings menu is on. The overview stays manual.
 Each panel shows its data age, is marked "Old" after 15 minutes
 (requests), 1 hour (queues) or 6 hours (top 500), and has its own button that
 refreshes only that panel (not again within 15 minutes, `LOCALE_MIN_AGE_MS`). Their sources are the
