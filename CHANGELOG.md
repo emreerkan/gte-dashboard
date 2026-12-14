@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-14
+
+### Added
+
+- Settings menu at the top right: the colour theme (light, dark, system) and a new Auto refresh switch, each with a check mark on the selected item. With Auto refresh off, the page sends no refresh request by itself (old panels of the open view, and core data on interaction where the server allows it); the refresh buttons still work. The choice is kept in this browser; on by default. The three theme buttons are gone from the header.
+
 ## [0.14.3] - 2026-12-13
 
 ### Fixed
@@ -217,7 +223,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.3...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.3...v0.15.0
 [0.14.3]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.0...v0.14.1
