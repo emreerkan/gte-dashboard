@@ -288,7 +288,7 @@ export function createExtras(o: ExtrasOptions) {
       if (!p) continue
       if (countsFrom === 'page' && p.type === 'plugins') {
         const id = pageId(key, p.slug)
-        if (old(id, minAgeDefault)) tr.add(pageTask(id, `${LOCALE_BASE}${locale}/${localeSlug}/wp-plugins/${p.slug}/`, parseSubProjects))
+        if (old(id, minAgeDefault)) tr.add(pageTask(id, `${LOCALE_BASE}${locale}/${localeSlug}/wp-plugins/${p.slug}/`, parseSubProjects, undefined, true, true))
         continue
       }
       for (const part of parts(p.type, p.slug)) if (old(`project:${part.path}`, minAgeDefault)) tr.add(projectTask(part.path))
@@ -297,10 +297,11 @@ export function createExtras(o: ExtrasOptions) {
 
   /**
    * `keep: false`: the data goes only to `after` (a later page of a list), not under its own id.
-   * `fresh: false`: no cache-busting parameter, so the edge cache can answer (the Top 500 stats pages:
-   * 500 rows each, old only after 6 h, and every 429 since 2026-12-13 came on them).
+   * `fresh: true`: a cache-busting parameter, so the page cache cannot answer. Only the plugin pages of
+   * the Requests panel use it. Queue and Top 500 pages go through the edge cache (since 2026-12-14:
+   * 429s came on them at 5 pages in 60 min, and a copy some minutes old is fine for a list).
    */
-  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void, keep = true, fresh = true): Task {
+  function pageTask<T>(id: string, url: string, parse: (html: string) => T, after?: (data: T) => void, keep = true, fresh = false): Task {
     return {
       id,
       run: async () => {
@@ -419,7 +420,7 @@ export function createExtras(o: ExtrasOptions) {
       if (kind === 'stats' && !order) {
         const id = `stats:${key}:${type}`
         if (!old(id, minAge)) return 'fresh'
-        return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows), true, false)) ? 'queued' : 'busy'
+        return tr.add(pageTask(id, `${base}stats/${type}/`, parseStats, (rows) => snapshot(key, type, rows))) ? 'queued' : 'busy'
       }
       return 'unknown'
     },

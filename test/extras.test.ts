@@ -425,20 +425,22 @@ test('force (owner): a panel younger than the minimum age is queued again', asyn
   await h.x.idle()
 })
 
-test('locale pages bypass the edge cache (a _=<time> parameter), except the Top 500 stats pages', async () => {
-  const h = setup(defaultRespond, { requestCounts: 'page' })
+test('only the plugin pages of the Requests panel bypass the edge cache (a _=<time> parameter); queue and Top 500 pages do not', async () => {
+  const h = setup((url) => (url.includes('wp-plugins/?filter') ? ok(cardsPage([`p${pageOf(url)}`], 2)) : defaultRespond(url)), { requestCounts: 'page' })
   h.x.refresh('tr', 'waiting:plugins:most')
   h.x.refresh('tr', 'stats:plugins')
   h.x.refresh('tr', 'stats:themes')
   h.x.refresh('tr', 'requests')
   await h.x.idle()
   const pages = h.raw.filter((u) => u.startsWith('https://translate.wordpress.org/locale/'))
-  const stats = pages.filter((u) => u.includes('/stats/'))
-  const others = pages.filter((u) => !u.includes('/stats/'))
-  assert.deepEqual(stats, ['https://translate.wordpress.org/locale/tr/default/stats/plugins/', 'https://translate.wordpress.org/locale/tr/default/stats/themes/'], 'stats: the cached copy is fine (old only after 6 h)')
-  assert.ok(others.length >= 2, others.join('\n'))
-  for (const u of others) assert.match(u, /[?&]_=\d+$/, u)
-  assert.ok(others.some((u) => u.includes('?filter=strings-waiting-and-fuzzy&_=')))
+  const cached = pages.filter((u) => u.includes('/stats/') || u.includes('?filter='))
+  const fresh = pages.filter((u) => !cached.includes(u))
+  assert.ok(cached.some((u) => u.endsWith('?filter=strings-waiting-and-fuzzy')), cached.join('\n'))
+  assert.ok(cached.some((u) => u.endsWith('&page=2')), 'a later page of a Most first list: ' + cached.join('\n'))
+  assert.ok(cached.some((u) => u.endsWith('/stats/plugins/')) && cached.some((u) => u.endsWith('/stats/themes/')))
+  for (const u of cached) assert.doesNotMatch(u, /[?&]_=/, u)
+  assert.ok(fresh.length >= 1, 'the Requests plugin pages: ' + pages.join('\n'))
+  for (const u of fresh) assert.match(u, /\/wp-plugins\/[^/]+\/\?_=\d+$/, u)
 })
 
 // A synthetic queue page: one card per slug, and a paging block when there is more than one page.
