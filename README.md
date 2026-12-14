@@ -114,8 +114,8 @@ were 429s, the stop ends on its own after `STOP_HOURS` (`resumeAt` in `stop.json
 end the stop sooner or later); the file and its block times stay. If one was a 401/403/407/451,
 only the owner clears it: stop the service, delete `stop.json` and start it again.
 
-Upstream politeness: User-Agent `gte-dashboard (+<PUBLIC_URL without https://>)`, or
-`gte-dashboard (+github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
+Upstream politeness: User-Agent `Mozilla/5.0 (compatible; gte-dashboard; +<PUBLIC_URL>)`, or
+`Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)` without `PUBLIC_URL`. A 429
 is not retried: all requests pause. The pause grows with each pause in the last 24 hours:
 15, 30, 60, then 120 minutes; after a day without one it starts at 15 minutes again. The
 limit of translate.wordpress.org gets stricter after repeated 429s, so a fixed short pause

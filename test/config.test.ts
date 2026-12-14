@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 24 * 3_600_000 })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 24 * 3_600_000 })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -27,11 +27,11 @@ test('PUBLIC_URL must be an http(s) URL', () => {
   for (const v of ['', 'example.org', 'javascript:alert(1)', 'https://a b', 'https://x.org/"><script>']) assert.equal(env({ PUBLIC_URL: v }).publicUrl, null, v)
 })
 
-test('userAgent: the public address without the scheme, else the project page', () => {
-  assert.equal(userAgent('https://ada.tools/gte-dashboard'), 'gte-dashboard (+ada.tools/gte-dashboard)', 'the current live value stays the same')
-  assert.equal(userAgent('http://example.org/x/'), 'gte-dashboard (+example.org/x)')
-  assert.equal(userAgent(null), 'gte-dashboard (+github.com/emreerkan/gte-dashboard)')
-  assert.equal(env({ PUBLIC_URL: 'https://example.org/gte' }).userAgent, 'gte-dashboard (+example.org/gte)')
+test('userAgent: the browser-compatible bot format with the public address, else the project page', () => {
+  assert.equal(userAgent('https://ada.tools/gte-dashboard'), 'Mozilla/5.0 (compatible; gte-dashboard; +https://ada.tools/gte-dashboard)')
+  assert.equal(userAgent('http://example.org/x/'), 'Mozilla/5.0 (compatible; gte-dashboard; +http://example.org/x)', 'the scheme as given')
+  assert.equal(userAgent(null), 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)')
+  assert.equal(env({ PUBLIC_URL: 'https://example.org/gte' }).userAgent, 'Mozilla/5.0 (compatible; gte-dashboard; +https://example.org/gte)')
 })
 
 test('READ_ONLY=1: read-only mode, and the night run is off whatever NIGHTLY_UTC says', () => {

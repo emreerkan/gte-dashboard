@@ -1,13 +1,14 @@
 import { parseUtcTime, type UtcTime } from './nightly.ts'
 
 /**
- * Upstream identity: who runs this instance, for the wordpress.org admins. The public address
- * (PUBLIC_URL, without the scheme), else the project page. Never send an Origin header: the
- * API varies its edge cache on it.
+ * Upstream identity: who runs this instance, for the wordpress.org admins. The common bot format
+ * (`Mozilla/5.0 (compatible; name; +url)`): browser-compatible for simple filters, but it still
+ * names the tool and the public address (PUBLIC_URL), else the project page. Never send an
+ * Origin header: the API varies its edge cache on it.
  */
 export function userAgent(publicUrl: string | null): string {
-  const where = publicUrl ? publicUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '') : 'github.com/emreerkan/gte-dashboard'
-  return `gte-dashboard (+${where})`
+  const where = publicUrl ? publicUrl.replace(/\/+$/, '') : 'https://github.com/emreerkan/gte-dashboard'
+  return `Mozilla/5.0 (compatible; gte-dashboard; +${where})`
 }
 export const USER_AGENT = userAgent(null)
 export const API_BASE = 'https://translate.wordpress.org/api/projects/'

@@ -35,7 +35,7 @@ test('sends the User-Agent and no Origin', async () => {
   const h = harness([ok()])
   const r = await h.client.get('https://example.test/a/')
   assert.equal(r.ok, true)
-  assert.equal(h.calls[0].headers['user-agent'], 'gte-dashboard (+github.com/emreerkan/gte-dashboard)', 'default: the project page')
+  assert.equal(h.calls[0].headers['user-agent'], 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', 'default: the project page')
   assert.equal('origin' in h.calls[0].headers, false)
 })
 
