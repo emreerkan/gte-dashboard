@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-14
+
+### Changed
+
+- User-Agent in the common bot format: `Mozilla/5.0 (compatible; gte-dashboard; +<PUBLIC_URL>)` (was `gte-dashboard (+<PUBLIC_URL without the scheme>)`). It still names the tool and its public address.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added
@@ -223,7 +229,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.3...v0.15.0
 [0.14.3]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.14.1...v0.14.2
