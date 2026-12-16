@@ -9,6 +9,16 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-17
+
+### Added
+
+- TM proposals: a "YAML output" section, collapsed by default, with the `tm.yaml` entries of the current list, to paste under `projects:` in `locales/<wp_locale>/tm.yaml`. It changes with each checkbox, box and form field (`by` is the WordPress.org username, `reviewed` the review sentence, `added` today in UTC), in the same format and order that polyglots-admin builds. A button at the top right copies it.
+
+### Fixed
+
+- README: the TM proposals text now names the boxes for plugins and themes outside the Top 500 (added in 0.18.0).
+
 ## [0.18.0] - 2026-12-16
 
 ### Added
@@ -266,7 +276,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...v0.17.0
