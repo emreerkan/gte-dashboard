@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-16
+
+### Added
+
+- TM proposals: two boxes for plugins and themes outside the Top 500, one per line: a slug, a project path (`wp-plugins/<slug>/dev`, `wp-themes/<slug>`) or a wordpress.org URL. The page shows what each entry adds, or why it cannot be sent (wrong type, already in the TM). No request checks that the project exists: the entries are sent without numbers, and the maintainer checks them. At most 50 per send. The boxes are kept in this browser per locale.
+
 ## [0.17.1] - 2026-12-16
 
 ### Changed
@@ -260,7 +266,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.1...v0.16.2
