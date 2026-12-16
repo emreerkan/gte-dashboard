@@ -258,7 +258,7 @@ export function autoPanels(view: string, order: 'most' | 'oldest', x: ExtrasLike
   if (!x || x.pausedUntil) return []
   const candidates: [string, PanelLike][] =
     view === 'plugins' || view === 'themes' ? [[`waiting:${view}:${order}`, x.waiting[view][order]]]
-    : view === 'top' ? [['stats:plugins', x.top.plugins], ['stats:themes', x.top.themes]]
+    : view === 'top' || view === 'tm' ? [['stats:plugins', x.top.plugins], ['stats:themes', x.top.themes]]
     : view === 'requests' && x.requests ? [['requests:feed', x.requests]]
     : []
   // Older than the server's min age (what a button press also needs); older servers: the Old age.

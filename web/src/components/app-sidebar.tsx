@@ -1,4 +1,4 @@
-import { BookOpen, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy, X } from 'lucide-react'
+import { BookOpen, Gauge, Inbox, LayoutDashboard, Palette, Plug, RefreshCw, Trophy, X, Database } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { LocalePicker, localeLabel } from '@/components/locale-picker'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +30,7 @@ export function AppSidebar({ d }: { d: Dashboard }) {
     { view: 'plugins', label: 'Plugins', icon: <Plug />, badge: x.plugins },
     { view: 'themes', label: 'Themes', icon: <Palette />, badge: x.themes },
     { view: 'top', label: 'Top 500', icon: <Trophy /> },
+    ...(d.tmEnabled ? [{ view: 'tm' as View, label: 'TM proposals', icon: <Database /> }] : []),
     { view: 'links', label: 'Links & tools', icon: <BookOpen /> },
   ]
   // Old release branches refresh only once a day; the age shown is for the default view.

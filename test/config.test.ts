@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, userAgent } from '../src/config.ts'
 
 test('env defaults', () => {
-  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 2 * 3_600_000 })
+  assert.deepEqual(env({}), { port: 3030, host: '127.0.0.1', dataDir: './data', basePath: '/gte-dashboard', gapMs: 10_000, autoRefresh: false, readOnly: false, nightly: { h: 23, m: 18 }, publicUrl: null, userAgent: 'Mozilla/5.0 (compatible; gte-dashboard; +https://github.com/emreerkan/gte-dashboard)', requestCounts: 'page', ownerIps: [], coreLockMs: 6 * 3_600_000, ceilingApi: 20, ceilingPages: 5, stopMs: 2 * 3_600_000, tmSocket: null, tmDataUrl: 'https://raw.githubusercontent.com/emreerkan/polyglots-data/main/' })
 })
 
 test('GAP_MS can slow the pace but never go below 10 s', () => {
@@ -77,4 +77,12 @@ test('STOP_HOURS: how long an automatic stop lasts; at least 1 h, default 2 h', 
   assert.equal(env({ STOP_HOURS: '12' }).stopMs, 12 * 3_600_000)
   assert.equal(env({ STOP_HOURS: '0' }).stopMs, 3_600_000)
   assert.equal(env({ STOP_HOURS: 'x' }).stopMs, 2 * 3_600_000)
+})
+
+test('TM_SUBMIT_SOCKET turns TM proposals on (an absolute path only); TM_DATA_URL is an https URL', () => {
+  assert.equal(env({ TM_SUBMIT_SOCKET: '/run/x/intake.sock' }).tmSocket, '/run/x/intake.sock')
+  assert.equal(env({ TM_SUBMIT_SOCKET: 'relative.sock' }).tmSocket, null)
+  assert.equal(env({ TM_SUBMIT_SOCKET: ' ' }).tmSocket, null)
+  assert.equal(env({ TM_DATA_URL: 'https://example.org/data/' }).tmDataUrl, 'https://example.org/data/')
+  assert.equal(env({ TM_DATA_URL: 'ftp://x' }).tmDataUrl, 'https://raw.githubusercontent.com/emreerkan/polyglots-data/main/')
 })

@@ -11,10 +11,11 @@ import { LinksView } from '@/views/links'
 import { OverviewView } from '@/views/overview'
 import { QueueView } from '@/views/queue'
 import { RequestsView } from '@/views/requests'
+import { TmView } from '@/views/tm'
 import { TopView } from '@/views/top'
 
 const TITLES: Record<View, string> = {
-  overview: 'Overview', core: 'Projects', requests: 'Open requests', plugins: 'Plugins', themes: 'Themes', top: 'Top 500', links: 'Links & tools',
+  overview: 'Overview', core: 'Projects', requests: 'Open requests', plugins: 'Plugins', themes: 'Themes', top: 'Top 500', tm: 'TM proposals', links: 'Links & tools',
 }
 
 export default function App() {
@@ -68,6 +69,7 @@ export default function App() {
             {view === 'plugins' && <QueueView d={d} type="plugins" />}
             {view === 'themes' && <QueueView d={d} type="themes" />}
             {view === 'top' && <TopView d={d} />}
+            {view === 'tm' && (d.tmEnabled ? <TmView d={d} /> : <p className="text-sm text-muted-foreground">TM proposals are not available on this server.</p>)}
             {view === 'links' && <LinksView d={d} />}
             <p className="pt-4 text-xs text-muted-foreground">
               Data from <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://translate.wordpress.org/">translate.wordpress.org</a> and the <a target="_blank" rel="noreferrer" className="underline underline-offset-4" href="https://make.wordpress.org/polyglots/">Polyglots</a> site.

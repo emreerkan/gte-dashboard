@@ -47,6 +47,16 @@ one-click links into translate.wordpress.org.
 - **Settings menu** (top right): light, dark or system colour theme, and **Auto refresh** (on by
   default). With Auto refresh off, the page sends no refresh request by itself; the refresh buttons
   still work. Both choices are kept in the browser.
+- **TM proposals** (only with `TM_SUBMIT_SOCKET`): a GTE picks Top 500 plugins and themes for the
+  locale's translation memory in [polyglots-data](https://github.com/emreerkan/polyglots-data) and
+  sends the list to its maintainer, with their WordPress.org, WordPress Slack and (optional) GitHub
+  usernames and one sentence on who reviewed the translations. A plugin adds its `dev` and
+  `dev-readme` projects, a theme its one project. Projects already in `core/tm.yaml` or the
+  locale's `tm.yaml` (read from GitHub, cached 1 hour) cannot be picked. The % is the Top 500
+  figure for the whole plugin or theme, an estimate: no request goes to translate.wordpress.org for
+  this, and the maintainer checks each exact path before adding it. The server builds the `tm.yaml`
+  entries from its own data and forwards them over a Unix socket; at most 5 sends per IP per hour.
+  The selection is kept in the browser per locale.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 
@@ -186,6 +196,8 @@ Environment:
 | `CORE_LOCK_H` | `6` | core lock in hours: no button refreshes core data of the default view younger than this; at least 1 |
 | `STOP_HOURS` | `2` | how long an automatic stop lasts when all its blocks were 429s; at least 1 |
 | `CEILING_API_PER_5MIN` | `20` | most API calls to translate.wordpress.org in any 5 minutes; 1 to 20 |
+| `TM_SUBMIT_SOCKET` | unset | absolute path of the Unix socket that takes TM proposals (`POST /tm`, JSON); unset: no TM proposals view. The service user needs write access to the socket |
+| `TM_DATA_URL` | polyglots-data on GitHub | https base URL of the TM lists (`core/tm.yaml`, `locales/<wp_locale>/tm.yaml`) |
 | `CEILING_PAGES_PER_5MIN` | `5` | most HTML pages (`/locale/...`) from translate.wordpress.org in any 5 minutes, counted apart from API calls; 1 to 20 |
 
 ## Projects

@@ -481,3 +481,16 @@ test('Most first: a failed page stops the chain; the loaded pages stay', async (
   const p = h.x.view('tr')!.waiting.plugins.most
   assert.deepEqual([p.data!.map((c) => c.slug), p.pages, p.loaded], [['s1'], 3, 1])
 })
+
+test('topRows: the stored Top 500 list in full (for TM proposals), with its time; nothing is fetched', async () => {
+  const h = setup(defaultRespond)
+  assert.deepEqual(h.x.topRows('tr', 'plugins'), { rows: null, fetchedAt: null, pending: false })
+  h.x.refresh('tr', 'stats:plugins')
+  assert.equal(h.x.topRows('tr', 'plugins').pending, true)
+  await h.x.idle()
+  const n = h.urls.length
+  const t = h.x.topRows('tr', 'plugins')
+  assert.ok(t.rows && t.rows.length > 0)
+  assert.ok(t.fetchedAt !== null)
+  assert.equal(h.urls.length, n)
+})

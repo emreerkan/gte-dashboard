@@ -4,8 +4,8 @@ import { api, type Source } from '@/lib/api'
 import { activePause, autoPanels, doneFor, recentFrom, removeRecent, visitRecent, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
-export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'links'
-export const VIEWS: View[] = ['overview', 'core', 'requests', 'plugins', 'themes', 'top', 'links']
+export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'tm' | 'links'
+export const VIEWS: View[] = ['overview', 'core', 'requests', 'plugins', 'themes', 'top', 'tm', 'links']
 const TABS: Tab[] = ['work', 'review', 'translate', 'all']
 
 const POLL_MS = 10_000
@@ -90,6 +90,13 @@ export function useDashboard() {
   const [status, setStatus] = useState<Status | null>(null)
   const [extras, setExtras] = useState<Extras | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // TM proposals: shown only when the server has them (polyglots-admin's intake socket).
+  const [tmEnabled, setTmEnabled] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.me().then((r) => { if (live) setTmEnabled(Boolean(r.body?.tm)) }).catch(() => { /* off */ })
+    return () => { live = false }
+  }, [])
   const [skew, setSkew] = useState(0)
   const [hiddenAll, setHiddenAll] = useState<unknown>(readHidden)
   const [doneAll, setDoneAll] = useState<unknown>(readDone)
@@ -372,7 +379,7 @@ export function useDashboard() {
 
   /** Load the locale data again now (Developer mode changed what the server sends). */
   const reload = useCallback(() => { void loadStatus(); void loadExtras() }, [loadStatus, loadExtras])
-  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject, autoRefresh: autoOn, setAutoRefresh }
+  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject, autoRefresh: autoOn, setAutoRefresh, tmEnabled }
 }
 
 function anyPending(x: Extras): boolean {

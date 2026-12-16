@@ -7,6 +7,7 @@ import type { Project } from './projects.ts'
 import type { RowLimiter } from './limiter.ts'
 import type { Refresher } from './refresher.ts'
 import type { Store } from './store.ts'
+import type { TmService } from './tm.ts'
 import { buildStatus, listLocales } from './view.ts'
 
 export type ServerDeps = {
@@ -37,6 +38,32 @@ export type ServerDeps = {
   changes?: ChangeRelease[]
   /** A person pressed a panel refresh button for this locale (the night run uses it). */
   onActivity?: (key: string) => void
+  /** TM proposals (GET/POST /api/tm); without it the routes do not exist. */
+  tm?: Pick<TmService, 'view' | 'submit'>
+}
+
+/** A TM request names at most 1,000 slugs: far under this. */
+const MAX_TM_BODY = 128 * 1024
+
+class TooLarge extends Error {}
+
+function readBody(req: http.IncomingMessage, max: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (c: Buffer) => {
+      size += c.length
+      if (size > max) {
+        req.removeAllListeners('data')
+        req.resume()
+        reject(new TooLarge())
+        return
+      }
+      chunks.push(c)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
 }
 
 const TYPES: Record<string, string> = {
@@ -144,7 +171,7 @@ export function createServer(d: ServerDeps): http.Server {
 
     const read = req.method === 'GET' || req.method === 'HEAD'
     if (read && path === '/api/me') {
-      return json(res, 200, { ownerIp: isOwnerIp(req), dev: isOwner(req) })
+      return json(res, 200, { ownerIp: isOwnerIp(req), dev: isOwner(req), tm: Boolean(d.tm) })
     }
     if (read && path === '/api/version') return json(res, 200, versionInfo)
     if (read && path === '/api/locales') {
@@ -185,6 +212,24 @@ export function createServer(d: ServerDeps): http.Server {
       const key = url.searchParams.get('locale') ?? ''
       const v = LOCALE_KEY_RE.test(key) ? d.extras.view(key) : null
       return v ? json(res, 200, { ...v, ...(isOwner(req) ? { minAgeMs: 0 } : {}), readOnly: readOnly(), stoppedAt: stoppedAt(), resumeAt: resumeAt() }) : json(res, 404, { error: 'unknown locale' })
+    }
+    if (d.tm && read && path === '/api/tm') {
+      const key = url.searchParams.get('locale') ?? ''
+      const v = LOCALE_KEY_RE.test(key) ? await d.tm.view(key) : null
+      return v ? json(res, 200, v) : json(res, 404, { error: 'unknown locale' })
+    }
+    // TM proposals go to the maintainer (polyglots-admin), never to wordpress.org: read-only mode does not stop them.
+    if (d.tm && req.method === 'POST' && path === '/api/tm') {
+      if ((req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') return json(res, 415, { error: 'send application/json' })
+      let body: unknown
+      try {
+        body = JSON.parse((await readBody(req, MAX_TM_BODY)).toString('utf8'))
+      } catch (err) {
+        if (err instanceof TooLarge) return send(res, 413, JSON.stringify({ error: 'the request is too large' }), { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' })
+        return json(res, 400, { error: 'the request is not JSON' })
+      }
+      const r = await d.tm.submit(body, clientIp(req))
+      return json(res, r.status, r.body)
     }
     if (req.method === 'POST' && path === '/api/refresh') {
       const p = url.searchParams.get('path')

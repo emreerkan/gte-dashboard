@@ -9,7 +9,7 @@ export type Row = RowLike & { stale: boolean; error: string | null; lastModified
 export type Progress = { done: number; total: number; etaMs: number }
 export type Status = { locale: LocaleInfo; now: number; refreshing: boolean; pausedUntil: number | null; progress: Progress | null; autoRefresh: boolean; readOnly?: boolean; stoppedAt?: number | null; resumeAt?: number | null; minAgeMs?: number | null; rowMinAgeMs?: number | null; rowLimit?: { used: number; max: number; nextAt: number | null; pending: number } | null; rows: Row[] }
 
-export type Me = { ownerIp: boolean; dev: boolean }
+export type Me = { ownerIp: boolean; dev: boolean; tm?: boolean }
 
 export type Panel<T> = { data: T | null; fetchedAt: number | null; error: string | null; maxAge: number; pending: boolean }
 export type RequestCounts = { label: string; percent: number; waiting: number; fuzzy: number; untranslated: number; link: string }
@@ -49,3 +49,9 @@ export type Extras = {
   /** This locale's place in the shared request queue; null when it has nothing queued. */
   queue: { ahead: number; etaMs: number } | null
 }
+
+/** TM proposals (GET api/tm): Top 500 rows with the TM paths each adds. */
+export type TmPathState = 'new' | 'in-tm' | 'excluded'
+export type TmRow = { type: ProjectType; slug: string; name: string; installs: number; percent: number; paths: { path: string; state: TmPathState }[] }
+export type TmSection = { rows: TmRow[] | null; fetchedAt: number | null; pending: boolean }
+export type TmData = { wpLocale: string; plugins: TmSection; themes: TmSection; tmError: string | null }

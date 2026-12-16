@@ -1,4 +1,4 @@
-import type { Extras, LocaleInfo, Me, Status } from './types.ts'
+import type { Extras, LocaleInfo, Me, Status, TmData } from './types.ts'
 import type { ServerVersion } from './version.ts'
 
 // All URLs are relative: the page is served under BASE_PATH (e.g. /gte-dashboard/).
@@ -33,6 +33,18 @@ export const api = {
   refreshProject: (path: string) => send(`api/refresh?path=${encodeURIComponent(path)}`, { method: 'POST' }),
   /** Every locale panel in one press. */
   refreshLocale: (key: string) => send(`api/extras/refresh?locale=${encodeURIComponent(key)}&source=all`, { method: 'POST' }),
+  /** TM proposals: the Top 500 rows of the locale with their TM paths. */
+  tm: (key: string) => getJson<TmData>(`api/tm?locale=${encodeURIComponent(key)}`),
+  /** Sends a TM proposal; the answer is `{ ok: true }` or `{ error }`. */
+  sendTm: async (body: unknown): Promise<{ ok: boolean; error: string | null }> => {
+    try {
+      const res = await send('api/tm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+      return res.ok && j?.ok ? { ok: true, error: null } : { ok: false, error: j?.error ?? `The list was not sent (HTTP ${res.status}). Try again later.` }
+    } catch {
+      return { ok: false, error: 'The list was not sent: no connection. Try again later.' }
+    }
+  },
   refreshPanel: (key: string, source: Source) =>
     send(`api/extras/refresh?locale=${encodeURIComponent(key)}&source=${encodeURIComponent(source)}`, { method: 'POST' }),
 }

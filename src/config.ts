@@ -1,4 +1,5 @@
 import { parseUtcTime, type UtcTime } from './nightly.ts'
+import { TM_DATA_URL } from './tm.ts'
 
 /**
  * Upstream identity: who runs this instance, for the wordpress.org admins. The common bot format
@@ -48,7 +49,7 @@ export const PAUSE_MS = 900_000
 /** The pause grows with each pause in the last 24 h: 30, 60, then 120 min. */
 export const PAUSE_STEPS_MS = [2 * PAUSE_MS, 4 * PAUSE_MS, 8 * PAUSE_MS]
 
-export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page'; ownerIps: string[]; coreLockMs: number; ceilingApi: number; ceilingPages: number; stopMs: number } {
+export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: string; dataDir: string; basePath: string; gapMs: number; autoRefresh: boolean; readOnly: boolean; nightly: UtcTime | null; publicUrl: string | null; userAgent: string; requestCounts: 'api' | 'page'; ownerIps: string[]; coreLockMs: number; ceilingApi: number; ceilingPages: number; stopMs: number; tmSocket: string | null; tmDataUrl: string } {
   const basePath = (e.BASE_PATH ?? '/gte-dashboard').replace(/\/+$/, '')
   // The public address (e.g. https://example.org/gte-dashboard): share preview image, User-Agent.
   // `1`: serve the saved data only. No request goes to wordpress.org, and the night run is off.
@@ -79,6 +80,10 @@ export function env(e: NodeJS.ProcessEnv = process.env): { port: number; host: s
     ceilingPages: ceiling(e.CEILING_PAGES_PER_5MIN, CEILING.page),
     // How long an automatic stop (3 blocks in 24 h, all 429) lasts before refresh comes back on its own.
     stopMs: hours(e.STOP_HOURS, 2),
+    // TM proposals: polyglots-admin's intake socket (absolute path). Without it the TM view and its routes do not exist.
+    tmSocket: (e.TM_SUBMIT_SOCKET ?? '').trim().startsWith('/') ? e.TM_SUBMIT_SOCKET!.trim() : null,
+    // Where the polyglots-data TM lists are read (core/tm.yaml, locales/<wp_locale>/tm.yaml).
+    tmDataUrl: /^https:\/\/[^\s"'<>]+$/.test(e.TM_DATA_URL ?? '') ? e.TM_DATA_URL! : TM_DATA_URL,
   }
 }
 

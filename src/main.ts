@@ -11,6 +11,7 @@ import { ACTIVE_WINDOW_MS, RUN_LIMIT_MS, activeLocales, createNightly, runNight 
 import { loadProjects } from './projects.ts'
 import { createRefresher } from './refresher.ts'
 import { createServer } from './server.ts'
+import { createTmData, createTmSender, createTmService } from './tm.ts'
 import { settleStartup } from './startup.ts'
 import { createStop } from './stop.ts'
 import { createSlackNotifier, slackFromEnv } from './notify.ts'
@@ -129,12 +130,22 @@ if (!existsSync(join(publicDir, 'index.html'))) {
 // The release version (SemVer, CHANGELOG.md): an open page compares it after a deploy.
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
 const changes = existsSync(join(root, 'CHANGELOG.md')) ? parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')) : []
-const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, resumeAt: stop.resumeAt, rowLimiter, ownerIps: cfg.ownerIps, onActivity, publicUrl: cfg.publicUrl, version, changes })
+// TM proposals: only with polyglots-admin's intake socket. Reads polyglots-data on GitHub, never wordpress.org.
+const tm = cfg.tmSocket
+  ? createTmService({
+      topRows: (key, type) => extras.topRows(key, type),
+      locale: (key) => listLocales(projects, store).find((l) => l.key === key) ?? null,
+      data: createTmData({ baseUrl: cfg.tmDataUrl, userAgent: cfg.userAgent }),
+      send: createTmSender(cfg.tmSocket),
+      version,
+    })
+  : undefined
+const server = createServer({ basePath: cfg.basePath, publicDir, projects: () => projects, store, refresher, extras, autoRefresh: cfg.autoRefresh, readOnly: cfg.readOnly, stoppedAt: stop.stoppedAt, resumeAt: stop.resumeAt, rowLimiter, ownerIps: cfg.ownerIps, onActivity, publicUrl: cfg.publicUrl, version, changes, tm })
 
 server.listen(cfg.port, cfg.host, () => {
   const paused = translate.gate.pausedUntil()
   console.log(
-    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (${stop.resumeAt() !== null ? `resumes on its own at ${new Date(stop.resumeAt()!).toISOString()}` : `delete ${stopFile} and restart to clear`}), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${cfg.coreLockMs / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${cfg.ceilingApi} API calls and ${cfg.ceilingPages} pages in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, request counts from the ${cfg.requestCounts === 'page' ? 'locale page' : 'API'}, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}${cfg.ownerIps.length ? `, ${cfg.ownerIps.length} owner IP(s) without limits in dev mode` : ''}, stop ${cfg.stopMs / 3_600_000} h, Slack notices ${slack ? 'on' : 'off'}` +
+    `gte-dashboard: ${cfg.readOnly ? 'READ-ONLY (no requests to wordpress.org), ' : ''}${stop.stoppedAt() !== null ? `STOPPED since ${new Date(stop.stoppedAt()!).toISOString()} after repeated blocks (${stop.resumeAt() !== null ? `resumes on its own at ${new Date(stop.resumeAt()!).toISOString()}` : `delete ${stopFile} and restart to clear`}), ` : ''}${projects.length} projects, ${store.all().size} cached, ${cfg.gapMs / 1000} s between requests, core lock ${cfg.coreLockMs / 3_600_000} h (row buttons ${ROW_MIN_AGE_MS / 60_000} min, 5 per IP), at most ${cfg.ceilingApi} API calls and ${cfg.ceilingPages} pages in ${CEILING.windowMs / 60_000} min, locale panels ${LOCALE_MIN_AGE_MS / 60_000} min, request counts from the ${cfg.requestCounts === 'page' ? 'locale page' : 'API'}, auto refresh ${cfg.autoRefresh ? 'on' : 'off'}${cfg.ownerIps.length ? `, ${cfg.ownerIps.length} owner IP(s) without limits in dev mode` : ''}, stop ${cfg.stopMs / 3_600_000} h, Slack notices ${slack ? 'on' : 'off'}, TM proposals ${cfg.tmSocket ? `to ${cfg.tmSocket}` : 'off'}` +
       (resumed ? `, resuming a run of ${resumed}` : '') +
       (paused ? `, paused until ${new Date(paused).toISOString()}` : '') +
       `, night run ${cfg.nightly ? `${String(cfg.nightly.h).padStart(2, '0')}:${String(cfg.nightly.m).padStart(2, '0')} UTC` : 'off'}` +

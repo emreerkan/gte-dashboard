@@ -389,10 +389,47 @@ test('owner IPs: no row limit, no minimum ages; status and extras report 0 for t
     assert.equal((await call('GET', '/api/status?locale=it', '192.0.2.1', '0')).body.minAgeMs, 14_400_000, 'owner IP with dev mode off')
     assert.equal((await call('GET', '/api/status?locale=it', '203.0.113.7', '1')).body.minAgeMs, 14_400_000, 'the header from another IP')
     // /api/me: the page shows the Developer mode toggle only for an owner IP.
-    assert.deepEqual((await call('GET', '/api/me', '192.0.2.1')).body, { ownerIp: true, dev: true })
-    assert.deepEqual((await call('GET', '/api/me', '192.0.2.1', null)).body, { ownerIp: true, dev: false })
-    assert.deepEqual((await call('GET', '/api/me', '203.0.113.7', '1')).body, { ownerIp: false, dev: false })
+    assert.deepEqual((await call('GET', '/api/me', '192.0.2.1')).body, { ownerIp: true, dev: true, tm: false })
+    assert.deepEqual((await call('GET', '/api/me', '192.0.2.1', null)).body, { ownerIp: true, dev: false, tm: false })
+    assert.deepEqual((await call('GET', '/api/me', '203.0.113.7', '1')).body, { ownerIp: false, dev: false, tm: false })
   } finally {
     s.close()
   }
+})
+
+test('TM: /api/tm exists only with a TM service; GET passes the view, POST passes body and client IP', async () => {
+  const seen: unknown[] = []
+  const tm = {
+    view: async (k: string) => (k === 'tr' ? { wpLocale: 'tr_TR', plugins: { rows: [], fetchedAt: null, pending: false }, themes: { rows: [], fetchedAt: null, pending: false }, tmError: null } : null),
+    submit: async (b: unknown, ip: string) => { seen.push([b, ip]); return { status: 200, body: { ok: true } } },
+  }
+  const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, tm })
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
+  const p = (s.address() as AddressInfo).port
+  const post = (body: string, type = 'application/json') => new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: p, method: 'POST', path: '/gte-dashboard/api/tm', headers: { 'content-type': type } }, (res) => {
+      let b = ''
+      res.on('data', (c) => (b += c))
+      res.on('end', () => resolve({ status: res.statusCode!, body: b }))
+    })
+    r.on('error', reject)
+    r.end(body)
+  })
+  try {
+    assert.equal(JSON.parse((await req('GET', '/gte-dashboard/api/me', p)).body).tm, true)
+    const g = await req('GET', '/gte-dashboard/api/tm?locale=tr', p)
+    assert.equal(g.status, 200)
+    assert.equal(JSON.parse(g.body).wpLocale, 'tr_TR')
+    assert.equal((await req('GET', '/gte-dashboard/api/tm?locale=nope', p)).status, 404)
+    const ok = await post('{"a":1}')
+    assert.deepEqual([ok.status, JSON.parse(ok.body)], [200, { ok: true }])
+    assert.deepEqual(seen, [[{ a: 1 }, '127.0.0.1']])
+    assert.equal((await post('not json')).status, 400)
+    assert.equal((await post('{}', 'text/plain')).status, 415)
+    assert.equal((await post('x'.repeat(200 * 1024))).status, 413)
+  } finally {
+    s.close()
+  }
+  assert.equal((await req('GET', '/gte-dashboard/api/tm?locale=tr')).status, 404, 'no TM service: no route')
+  assert.equal((await req('POST', '/gte-dashboard/api/tm')).status, 404)
 })

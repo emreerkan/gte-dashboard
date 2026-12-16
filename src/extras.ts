@@ -480,6 +480,13 @@ export function createExtras(o: ExtrasOptions) {
       }
     },
 
+    /** The stored Top 500 list of a locale, in full (TM proposals). Reads the store only. */
+    topRows(key: string, type: ProjectType): { rows: StatRow[] | null; fetchedAt: number | null; pending: boolean } {
+      const id = `stats:${key}:${type}`
+      const e = entry(id)
+      return { rows: (e?.data as StatRow[] | null | undefined) ?? null, fetchedAt: e?.fetchedAt ?? null, pending: tr.has(id) }
+    },
+
     async idle(): Promise<void> {
       await Promise.all([mk.idle(), tr.idle()])
       await Promise.all([mk.idle(), tr.idle()])
