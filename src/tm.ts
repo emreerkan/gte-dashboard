@@ -103,25 +103,17 @@ export function validateTmRequest(body: unknown): { ok: true; trapped: boolean; 
   }
 }
 
-/** A YAML scalar: plain when it cannot be misread, else double-quoted (JSON string syntax is valid YAML). */
-export function yamlScalar(s: string): string {
-  const plain = /^[A-Za-z0-9_.@][^:#"'\\\n]*$/.test(s) && !/\s$/.test(s) && !/^(true|false|yes|no|on|off|null|~)$/i.test(s) && !/^[\d.+-]+$/.test(s)
-  return plain ? s : JSON.stringify(s)
-}
-
-/** tm.yaml entries (no `projects:` line), ready to paste under `projects:`. */
-export function tmYaml(paths: string[], o: { added: string; by: string; reviewed: string }): string {
-  return paths.map((p) => `  - path: ${p}\n    added: ${o.added}\n    by: ${yamlScalar(o.by)}\n    reviewed: ${yamlScalar(o.reviewed)}\n`).join('')
-}
-
 export type TmPayloadRow = { path: string; kind: 'plugin' | 'theme'; slug: string; name: string; pct: number | null; installs: number; dataAt: string | null }
 export type TmPayload = {
-  locale: string; set: string; yaml: string; rows: TmPayloadRow[]
+  locale: string; set: string; rows: TmPayloadRow[]
   reviewed: string; wporg: string; slack: string; github: string; consent: true; source: 'gte-dashboard'; version: string
 }
-export type TmContext = { wpLocale: string; set: string; plugins: TmRow[]; themes: TmRow[]; pluginsAt: number | null; themesAt: number | null; today: string; version: string }
+export type TmContext = { wpLocale: string; set: string; plugins: TmRow[]; themes: TmRow[]; pluginsAt: number | null; themesAt: number | null; version: string }
 
-/** The submission for polyglots-admin, from the server's own rows: the numbers never come from the browser. */
+/**
+ * The submission for polyglots-admin, from the server's own rows: the numbers never come from the browser.
+ * polyglots-admin builds the tm.yaml entries itself (path, added, by = wporg, reviewed).
+ */
 export function buildSubmission(req: TmRequest, c: TmContext): { payload: TmPayload } | { error: string } {
   const rows: TmPayloadRow[] = []
   for (const [type, slugs, list, at] of [['plugins', req.plugins, c.plugins, c.pluginsAt], ['themes', req.themes, c.themes, c.themesAt]] as const) {
@@ -136,9 +128,7 @@ export function buildSubmission(req: TmRequest, c: TmContext): { payload: TmPayl
   }
   return {
     payload: {
-      locale: c.wpLocale, set: c.set,
-      yaml: tmYaml(rows.map((r) => r.path), { added: c.today, by: req.wporg, reviewed: req.reviewed }),
-      rows, reviewed: req.reviewed, wporg: req.wporg, slack: req.slack, github: req.github, consent: true, source: 'gte-dashboard', version: c.version,
+      locale: c.wpLocale, set: c.set, rows, reviewed: req.reviewed, wporg: req.wporg, slack: req.slack, github: req.github, consent: true, source: 'gte-dashboard', version: c.version,
     },
   }
 }
@@ -207,7 +197,7 @@ export function createTmSender(socketPath: string, timeoutMs = 15_000) {
   return (payload: unknown): Promise<{ status: number; body: unknown }> =>
     new Promise((resolve, reject) => {
       const data = Buffer.from(JSON.stringify(payload))
-      const req = http.request({ socketPath, path: '/tm', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': data.length }, timeout: timeoutMs }, (res) => {
+      const req = http.request({ socketPath, path: '/tm', method: 'POST', headers: { host: 'localhost', 'content-type': 'application/json', 'content-length': data.length }, timeout: timeoutMs }, (res) => {
         const chunks: Buffer[] = []
         res.on('data', (c: Buffer) => chunks.push(c))
         res.on('end', () => {
@@ -284,7 +274,7 @@ export function createTmService(d: TmServiceDeps) {
       }
       const p = section('plugins')
       const t = section('themes')
-      const built = buildSubmission(v.value, { wpLocale: info.wpLocale, set: setOf(v.value.locale), plugins: p.rows, themes: t.rows, pluginsAt: p.at, themesAt: t.at, today: new Date(now()).toISOString().slice(0, 10), version: d.version })
+      const built = buildSubmission(v.value, { wpLocale: info.wpLocale, set: setOf(v.value.locale), plugins: p.rows, themes: t.rows, pluginsAt: p.at, themesAt: t.at, version: d.version })
       if ('error' in built) return { status: 400, body: { error: built.error } }
       if (!limiter.take(ip)) return { status: 429, body: { error: `You sent ${TM_SENDS_PER_HOUR} lists this hour. Try again later.` } }
       let r: Answer

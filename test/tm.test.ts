@@ -4,7 +4,7 @@ import http from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildSubmission, createSendLimiter, createTmData, createTmSender, parseTmYaml, tmRows, tmYaml, validateTmRequest, type TmFiles } from '../src/tm.ts'
+import { buildSubmission, createSendLimiter, createTmData, createTmSender, parseTmYaml, tmRows, validateTmRequest, type TmFiles } from '../src/tm.ts'
 import type { StatRow } from '../src/wporg-pages.ts'
 
 const row = (slug: string, percent: number, type: 'plugins' | 'themes' = 'plugins', installs = 1000): StatRow =>
@@ -84,28 +84,11 @@ test('validateTmRequest: one-line errors for what the person can fix', () => {
   assert.equal(validateTmRequest(null).ok, false)
 })
 
-test('tmYaml: entries only, 2-space indent, quotes a value YAML would misread', () => {
-  const y = tmYaml(['wp-plugins/a/dev', 'wp-themes/b'], { added: '2026-12-16', by: 'someuser', reviewed: 'Reviewed by the tr_TR team.' })
-  assert.equal(y, [
-    '  - path: wp-plugins/a/dev',
-    '    added: 2026-12-16',
-    '    by: someuser',
-    '    reviewed: Reviewed by the tr_TR team.',
-    '  - path: wp-themes/b',
-    '    added: 2026-12-16',
-    '    by: someuser',
-    '    reviewed: Reviewed by the tr_TR team.',
-    '',
-  ].join('\n'))
-  const q = tmYaml(['wp-themes/b'], { added: '2026-12-16', by: 'a.b', reviewed: 'Team: tr_TR, "all" #1' })
-  assert.match(q, /reviewed: "Team: tr_TR, \\"all\\" #1"\n/)
-})
-
 test('buildSubmission: expands slugs from the stored Top 500, drops paths already in the TM, and attaches the estimates', () => {
   const plugins = tmRows('plugins', [row('contact-form-7', 95, 'plugins', 5_000_000), row('akismet', 80)], files([]), files(['wp-plugins/akismet/dev']))
   const themes = tmRows('themes', [row('astra', 92, 'themes', 1_000_000)], files([]), files([]))
   const req = { locale: 'tr', plugins: ['contact-form-7', 'akismet'], themes: ['astra'], reviewed: 'Reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: '' }
-  const r = buildSubmission(req, { wpLocale: 'tr_TR', set: 'default', plugins, themes, pluginsAt: 1000, themesAt: 2000, today: '2026-12-16', version: '0.17.0' })
+  const r = buildSubmission(req, { wpLocale: 'tr_TR', set: 'default', plugins, themes, pluginsAt: 1000, themesAt: 2000, version: '0.17.0' })
   assert.ok('payload' in r)
   if (!('payload' in r)) return
   const p = r.payload
@@ -113,14 +96,13 @@ test('buildSubmission: expands slugs from the stored Top 500, drops paths alread
   assert.deepEqual(p.rows[0], { path: 'wp-plugins/contact-form-7/dev', kind: 'plugin', slug: 'contact-form-7', name: 'CONTACT-FORM-7', pct: 95, installs: 5_000_000, dataAt: new Date(1000).toISOString() })
   assert.equal(p.rows[3].kind, 'theme')
   assert.equal(p.rows[3].dataAt, new Date(2000).toISOString())
-  assert.equal(p.yaml.split('\n').filter((l) => l.startsWith('  - path: ')).length, 4)
-  assert.match(p.yaml, /by: someuser\n/)
-  assert.deepEqual({ ...p, yaml: '', rows: [] }, { locale: 'tr_TR', set: 'default', yaml: '', rows: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: '', consent: true, source: 'gte-dashboard', version: '0.17.0' })
+  assert.ok(!('yaml' in p), 'polyglots-admin builds the tm.yaml entries itself')
+  assert.deepEqual({ ...p, rows: [] }, { locale: 'tr_TR', set: 'default', rows: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: '', consent: true, source: 'gte-dashboard', version: '0.17.0' })
 })
 
 test('buildSubmission: a slug that is not in the stored Top 500, or a row already fully in the TM, is an error', () => {
   const plugins = tmRows('plugins', [row('akismet', 80)], files([]), files(['wp-plugins/akismet/dev', 'wp-plugins/akismet/dev-readme']))
-  const ctx = { wpLocale: 'tr_TR', set: 'default', plugins, themes: [], pluginsAt: 1, themesAt: null, today: '2026-12-16', version: '0.17.0' }
+  const ctx = { wpLocale: 'tr_TR', set: 'default', plugins, themes: [], pluginsAt: 1, themesAt: null, version: '0.17.0' }
   const base = { locale: 'tr', themes: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'u', slack: 's', github: '' }
   const a = buildSubmission({ ...base, plugins: ['nope'] }, ctx)
   assert.ok('error' in a && /nope is not in the Top 500/.test(a.error))
@@ -177,12 +159,12 @@ test('createSendLimiter: 5 sends per IP per hour', () => {
 test('createTmSender: POST /tm as JSON over the Unix socket, and returns status and JSON body', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tm-sock-'))
   const sock = join(dir, 'intake.sock')
-  let got: { method?: string; url?: string; type?: string; body?: string } = {}
+  let got: { method?: string; url?: string; host?: string; type?: string; body?: string } = {}
   const srv = http.createServer((req, res) => {
     let b = ''
     req.on('data', (c) => (b += c))
     req.on('end', () => {
-      got = { method: req.method, url: req.url, type: req.headers['content-type'], body: b }
+      got = { method: req.method, url: req.url, host: req.headers.host, type: req.headers['content-type'], body: b }
       res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"locale is not a WordPress locale code"}')
     })
   })
@@ -191,7 +173,7 @@ test('createTmSender: POST /tm as JSON over the Unix socket, and returns status 
     const send = createTmSender(sock)
     const r = await send({ a: 1 })
     assert.deepEqual(r, { status: 400, body: { error: 'locale is not a WordPress locale code' } })
-    assert.deepEqual(got, { method: 'POST', url: '/tm', type: 'application/json', body: '{"a":1}' })
+    assert.deepEqual(got, { method: 'POST', url: '/tm', host: 'localhost', type: 'application/json', body: '{"a":1}' })
     await assert.rejects(createTmSender(join(dir, 'missing.sock'))({}))
   } finally {
     srv.close()
@@ -236,9 +218,9 @@ test('service submit: sends the built payload and answers ok; the honeypot answe
   assert.equal(sent.length, 0)
   assert.deepEqual(await s.submit(body(), '1.1.1.1'), { status: 200, body: { ok: true } })
   assert.equal(sent.length, 1)
-  const p = sent[0] as { locale: string; yaml: string }
+  const p = sent[0] as { locale: string; rows: { path: string }[] }
   assert.equal(p.locale, 'tr_TR')
-  assert.match(p.yaml, /added: 2026-12-16\n/)
+  assert.deepEqual(p.rows.map((r) => r.path), ['wp-plugins/contact-form-7/dev', 'wp-plugins/contact-form-7/dev-readme'])
 })
 
 test('service submit: errors the person can read; the per-IP limit; polyglots-admin errors passed on', async () => {

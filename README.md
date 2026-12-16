@@ -54,8 +54,9 @@ one-click links into translate.wordpress.org.
   `dev-readme` projects, a theme its one project. Projects already in `core/tm.yaml` or the
   locale's `tm.yaml` (read from GitHub, cached 1 hour) cannot be picked. The % is the Top 500
   figure for the whole plugin or theme, an estimate: no request goes to translate.wordpress.org for
-  this, and the maintainer checks each exact path before adding it. The server builds the `tm.yaml`
-  entries from its own data and forwards them over a Unix socket; at most 5 sends per IP per hour.
+  this, and the maintainer checks each exact path before adding it. The server attaches the rows and their
+  numbers from its own data and forwards them over a Unix socket (the receiver builds the `tm.yaml`
+  entries); at most 5 sends per IP per hour.
   The selection is kept in the browser per locale.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
