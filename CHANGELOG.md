@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-16
+
+### Changed
+
+- TM proposals: the server no longer sends ready `tm.yaml` text. It sends the rows (path, plugin or theme, %, installs, data time) with the usernames and the reviewed sentence, and the receiver (polyglots-admin) builds the entries itself, so the text always matches the rows.
+
 ## [0.17.0] - 2026-12-16
 
 ### Added
@@ -254,7 +260,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.0...v0.16.1
