@@ -9,17 +9,29 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { Dashboard } from '@/hooks/use-dashboard'
 import { useSelection } from '@/hooks/use-selection'
 import { api } from '@/lib/api'
 import { panelBlocked, panelSource, projectLink, queueText } from '@/lib/logic'
 import { PANEL_CARD, PANEL_HEADER } from '@/lib/panel-layout'
-import { tmCount, tmNote, tmSelectable, tmShown } from '@/lib/tm'
+import { customPreview, tmCount, tmNote, tmSelectable, tmShown, type CustomEntry } from '@/lib/tm'
 import type { ProjectType, TmData, TmRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
 const STORE = (k: string) => `gte-dashboard:tm:${k}`
+const CUSTOM_STORE = (k: string) => `gte-dashboard:tm-custom:${k}`
+type CustomText = { plugins: string; themes: string }
+
+function loadCustom(k: string): CustomText {
+  try {
+    const v = JSON.parse(localStorage.getItem(CUSTOM_STORE(k)) ?? 'null') as Partial<CustomText> | null
+    return { plugins: typeof v?.plugins === 'string' ? v.plugins : '', themes: typeof v?.themes === 'string' ? v.themes : '' }
+  } catch {
+    return { plugins: '', themes: '' }
+  }
+}
 const id = (r: TmRow) => `${r.type}:${r.slug}`
 
 function loadPicked(k: string): string[] {
@@ -72,7 +84,29 @@ export function TmView({ d }: { d: Dashboard }) {
     try { localStorage.setItem(STORE(k), JSON.stringify(picked ? picked.split('\n') : [])) } catch { /* not kept */ }
   }, [picked, k, restored])
 
-  const count = tmCount(plugins, themes, sel.selected)
+  // Other plugins and themes, typed by the GTE: kept in this browser per locale, like the selection.
+  const [custom, setCustomState] = useState<{ key: string; text: CustomText }>(() => ({ key: k, text: loadCustom(k) }))
+  const customText = custom.key === k ? custom.text : loadCustom(k)
+  const setCustom = (text: CustomText) => {
+    setCustomState({ key: k, text })
+    try { localStorage.setItem(CUSTOM_STORE(k), JSON.stringify(text)) } catch { /* not kept */ }
+  }
+  const inTm = useMemo(() => new Set(tm?.inTm ?? []), [tm])
+  const excluded = useMemo(() => new Set(tm?.excluded ?? []), [tm])
+  const customPlugins = customPreview(customText.plugins, 'plugins', inTm, excluded, new Set(plugins.map((r) => r.slug)))
+  const customThemes = customPreview(customText.themes, 'themes', inTm, excluded, new Set(themes.map((r) => r.slug)))
+
+  const picked500 = tmCount(plugins, themes, sel.selected)
+  // A typed slug that is also selected in a list counts once.
+  const extra = (entries: CustomEntry[], type: string) => entries.filter((e) => !e.error && !sel.selected.has(`${type}:${e.slug}`))
+  const extraPlugins = extra(customPlugins, 'plugins')
+  const extraThemes = extra(customThemes, 'themes')
+  const count = {
+    plugins: picked500.plugins + extraPlugins.length,
+    themes: picked500.themes + extraThemes.length,
+    paths: picked500.paths + [...extraPlugins, ...extraThemes].reduce((n, e) => n + e.adds, 0),
+  }
+  const customErrors = [...customPlugins, ...customThemes].filter((e) => e.error).length
   return (
     <div className="space-y-4">
       <p className="max-w-3xl text-sm text-muted-foreground">
@@ -90,7 +124,22 @@ export function TmView({ d }: { d: Dashboard }) {
         <TmCard d={d} type="plugins" rows={shownPlugins} sel={sel} />
         <TmCard d={d} type="themes" rows={shownThemes} sel={sel} />
       </div>
-      <SendForm k={k} wpLocale={tm?.wpLocale ?? null} count={count} disabled={!tm || Boolean(tm.tmError)} selected={sel.selected} onSent={sel.clear} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Other plugins and themes</CardTitle>
+          <CardDescription>
+            Not in the top 500? Name them here: a slug, a project path or a wordpress.org URL, one per line. These are not checked
+            here; the maintainer checks that each one exists and is at least 90 % approved.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <CustomBox label="Plugins" placeholder={'contact-form-7\nhttps://wordpress.org/plugins/hello-dolly/'} value={customText.plugins} onChange={(v) => setCustom({ ...customText, plugins: v })} entries={customPlugins} />
+          <CustomBox label="Themes" placeholder={'astra\nhttps://wordpress.org/themes/neve/'} value={customText.themes} onChange={(v) => setCustom({ ...customText, themes: v })} entries={customThemes} />
+        </CardContent>
+      </Card>
+      <SendForm k={k} wpLocale={tm?.wpLocale ?? null} count={count} disabled={!tm || Boolean(tm.tmError)} blocked={customErrors > 0 ? `Remove or correct the ${customErrors === 1 ? 'entry' : `${customErrors} entries`} marked in red under Other plugins and themes.` : null}
+        selected={sel.selected} customPlugins={customPlugins.filter((e) => !e.error).map((e) => e.input)} customThemes={customThemes.filter((e) => !e.error).map((e) => e.input)}
+        onSent={() => { sel.clear(); setCustom({ plugins: '', themes: '' }) }} />
     </div>
   )
 }
@@ -145,7 +194,25 @@ function TmCard({ d, type, rows, sel }: { d: Dashboard; type: ProjectType; rows:
   )
 }
 
-function SendForm({ k, wpLocale, count, disabled, selected, onSent }: { k: string; wpLocale: string | null; count: { plugins: number; themes: number; paths: number }; disabled: boolean; selected: ReadonlySet<string>; onSent: () => void }) {
+function CustomBox({ label, placeholder, value, onChange, entries }: { label: string; placeholder: string; value: string; onChange: (v: string) => void; entries: CustomEntry[] }) {
+  return (
+    <label className="grid content-start gap-1.5 text-sm">
+      {label}
+      <Textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} spellCheck={false} />
+      {entries.length > 0 && (
+        <ul className="grid gap-0.5 text-xs" aria-live="polite">
+          {entries.map((e) => (
+            <li key={e.input} className={e.error ? 'text-destructive' : 'text-muted-foreground'}>
+              {e.slug && <span className="font-mono">{e.slug}</span>}{e.slug ? ': ' : ''}{e.note}
+            </li>
+          ))}
+        </ul>
+      )}
+    </label>
+  )
+}
+
+function SendForm({ k, wpLocale, count, disabled, blocked, selected, customPlugins, customThemes, onSent }: { k: string; wpLocale: string | null; count: { plugins: number; themes: number; paths: number }; disabled: boolean; blocked: string | null; selected: ReadonlySet<string>; customPlugins: string[]; customThemes: string[]; onSent: () => void }) {
   const [reviewed, setReviewed] = useState('')
   const [wporg, setWporg] = useState('')
   const [slack, setSlack] = useState('')
@@ -159,7 +226,7 @@ function SendForm({ k, wpLocale, count, disabled, selected, onSent }: { k: strin
     e.preventDefault()
     const slugs = (type: string) => [...selected].filter((x) => x.startsWith(`${type}:`)).map((x) => x.slice(type.length + 1))
     setState({ sending: true, error: null, sent: null })
-    const r = await api.sendTm({ locale: k, plugins: slugs('plugins'), themes: slugs('themes'), reviewed: reviewed.trim() || placeholder, wporg, slack, github, consent, website })
+    const r = await api.sendTm({ locale: k, plugins: slugs('plugins'), themes: slugs('themes'), customPlugins, customThemes, reviewed: reviewed.trim() || placeholder, wporg, slack, github, consent, website })
     if (r.ok) {
       setState({ sending: false, error: null, sent: count.paths })
       onSent()
@@ -195,10 +262,11 @@ function SendForm({ k, wpLocale, count, disabled, selected, onSent }: { k: strin
             <Checkbox className="mt-0.5" checked={consent} onCheckedChange={(v) => setConsent(v === true)} />
             I agree that these usernames are stored and sent to the maintainer of polyglots-data, to contact me about this list.
           </label>
+          {blocked && <p className="text-sm text-destructive">{blocked}</p>}
           {state.error && <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertDescription>{state.error}</AlertDescription></Alert>}
           {state.sent !== null && <Alert><CheckCircle2 aria-hidden="true" /><AlertDescription>Sent: {state.sent} {state.sent === 1 ? 'project' : 'projects'}. The maintainer will contact you on WordPress Slack.</AlertDescription></Alert>}
           <div>
-            <Button type="submit" disabled={disabled || state.sending || count.paths === 0 || !consent}>
+            <Button type="submit" disabled={disabled || Boolean(blocked) || state.sending || count.paths === 0 || !consent}>
               <Send aria-hidden="true" />{state.sending ? 'Sending…' : 'Send to the maintainer'}
             </Button>
           </div>

@@ -400,7 +400,7 @@ test('owner IPs: no row limit, no minimum ages; status and extras report 0 for t
 test('TM: /api/tm exists only with a TM service; GET passes the view, POST passes body and client IP', async () => {
   const seen: unknown[] = []
   const tm = {
-    view: async (k: string) => (k === 'tr' ? { wpLocale: 'tr_TR', plugins: { rows: [], fetchedAt: null, pending: false }, themes: { rows: [], fetchedAt: null, pending: false }, tmError: null } : null),
+    view: async (k: string) => (k === 'tr' ? { wpLocale: 'tr_TR', plugins: { rows: [], fetchedAt: null, pending: false }, themes: { rows: [], fetchedAt: null, pending: false }, inTm: [], excluded: [], tmError: null } : null),
     submit: async (b: unknown, ip: string) => { seen.push([b, ip]); return { status: 200, body: { ok: true } } },
   }
   const s = createServer({ basePath: '/gte-dashboard', publicDir, projects: () => [{ path: 'wp/dev', label: 'WordPress (dev)' }], store, refresher, extras, tm })

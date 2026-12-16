@@ -1,3 +1,4 @@
+import { parseCustom, splitCustom } from '../../../src/tm-custom.ts'
 import type { TmRow } from './types.ts'
 
 /** A row can be picked when it adds at least one path that is not in the TM. */
@@ -25,4 +26,23 @@ export function tmCount(plugins: TmRow[], themes: TmRow[], selected: ReadonlySet
   const t = pick(themes)
   const paths = [...p, ...t].reduce((n, r) => n + r.paths.filter((x) => x.state === 'new').length, 0)
   return { plugins: p.length, themes: t.length, paths }
+}
+
+export type CustomEntry = { input: string; slug: string | null; adds: number; note: string; error: boolean }
+
+/**
+ * The preview of a custom box: per entry, the slug and what it adds, or why it cannot be sent.
+ * `inTm`/`excluded` come from the server (api/tm); `top`: the Top 500 slugs of the box's type.
+ */
+export function customPreview(text: string, box: 'plugins' | 'themes', inTm: ReadonlySet<string>, excluded: ReadonlySet<string>, top: ReadonlySet<string>): CustomEntry[] {
+  return splitCustom(text).map((input) => {
+    const p = parseCustom(input, box)
+    if (!p.ok) return { input, slug: null, adds: 0, note: p.error, error: true }
+    const paths = (box === 'plugins' ? [`wp-plugins/${p.slug}/dev`, `wp-plugins/${p.slug}/dev-readme`] : [`wp-themes/${p.slug}`])
+      .map((path) => ({ path, state: inTm.has(path) ? 'in-tm' as const : excluded.has(path) ? 'excluded' as const : 'new' as const }))
+    const row: TmRow = { type: box, slug: p.slug, name: p.slug, installs: 0, percent: 0, paths }
+    const adds = paths.filter((x) => x.state === 'new').length
+    const note = box === 'themes' && adds ? `adds ${paths[0].path}` : tmNote(row)
+    return { input, slug: p.slug, adds, note: adds === 0 ? note : `${note} · ${top.has(p.slug) ? 'in the Top 500 list' : 'not checked'}`, error: adds === 0 }
+  })
 }

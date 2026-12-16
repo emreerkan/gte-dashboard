@@ -1,5 +1,6 @@
 import http from 'node:http'
 import type { ProjectType, StatRow } from './wporg-pages.ts'
+import { MAX_CUSTOM, parseCustom } from './tm-custom.ts'
 
 /**
  * TM proposals: a GTE picks Top 500 plugins and themes for the locale's translation memory in
@@ -12,7 +13,11 @@ export type TmFiles = { paths: Set<string>; exclude: Set<string> }
 export type PathState = 'new' | 'in-tm' | 'excluded'
 export type TmRow = { type: ProjectType; slug: string; name: string; installs: number; percent: number; paths: { path: string; state: PathState }[] }
 
-export type TmRequest = { locale: string; plugins: string[]; themes: string[]; reviewed: string; wporg: string; slack: string; github: string }
+/** A plugin or theme the GTE named that is not in the Top 500 lists: no numbers. */
+export type CustomRow = { type: ProjectType; slug: string; paths: { path: string; state: PathState }[] }
+
+/** `plugins`/`themes`: Top 500 slugs; `customPlugins`/`customThemes`: slugs the GTE typed (shape checked only). */
+export type TmRequest = { locale: string; plugins: string[]; themes: string[]; customPlugins: string[]; customThemes: string[]; reviewed: string; wporg: string; slack: string; github: string }
 
 export const TM_MAX_SLUGS = 1000
 export const TM_SENDS_PER_HOUR = 5
@@ -27,7 +32,7 @@ const SLACK = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u
 const GITHUB = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 const MAX_HANDLE = 60
 const MAX_HONEYPOT = 2048
-const FIELDS = ['locale', 'plugins', 'themes', 'reviewed', 'wporg', 'slack', 'github', 'consent', 'website']
+const FIELDS = ['locale', 'plugins', 'themes', 'customPlugins', 'customThemes', 'reviewed', 'wporg', 'slack', 'github', 'consent', 'website']
 
 const pathsFor = (type: ProjectType, slug: string) => (type === 'plugins' ? [`wp-plugins/${slug}/dev`, `wp-plugins/${slug}/dev-readme`] : [`wp-themes/${slug}`])
 
@@ -55,14 +60,20 @@ export function parseTmYaml(text: string): { paths: string[]; exclude: string[] 
   return { paths, exclude }
 }
 
+function stateOf(path: string, core: TmFiles, locale: TmFiles): PathState {
+  if (locale.paths.has(path)) return 'in-tm'
+  if (core.paths.has(path)) return locale.exclude.has(path) ? 'excluded' : 'in-tm'
+  return 'new'
+}
+
+/** The custom slugs with the TM paths each adds and their state. */
+export function tmCustomRows(type: ProjectType, slugs: string[], core: TmFiles, locale: TmFiles): CustomRow[] {
+  return slugs.map((slug) => ({ type, slug, paths: pathsFor(type, slug).map((path) => ({ path, state: stateOf(path, core, locale) })) }))
+}
+
 /** The Top 500 rows with the TM paths each one adds, and whether each path is new, already in the TM, or a core path the locale excluded. */
 export function tmRows(type: ProjectType, rows: StatRow[], core: TmFiles, locale: TmFiles): TmRow[] {
-  const state = (path: string): PathState => {
-    if (locale.paths.has(path)) return 'in-tm'
-    if (core.paths.has(path)) return locale.exclude.has(path) ? 'excluded' : 'in-tm'
-    return 'new'
-  }
-  return rows.map((r) => ({ type, slug: r.slug, name: r.name, installs: r.installs, percent: r.percent, paths: pathsFor(type, r.slug).map((path) => ({ path, state: state(path) })) }))
+  return rows.map((r) => ({ type, slug: r.slug, name: r.name, installs: r.installs, percent: r.percent, paths: pathsFor(type, r.slug).map((path) => ({ path, state: stateOf(path, core, locale) })) }))
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -76,8 +87,19 @@ export function validateTmRequest(body: unknown): { ok: true; trapped: boolean; 
   const slugs = (v: unknown): string[] | null => (v === undefined ? [] : Array.isArray(v) && v.every((s) => typeof s === 'string') ? (v as string[]) : null)
   const plugins = slugs(body.plugins)
   const themes = slugs(body.themes)
-  if (!plugins || !themes) return { ok: false, error: 'plugins and themes are lists of slugs' }
-  if (plugins.length + themes.length === 0) return { ok: false, error: 'select at least one plugin or theme' }
+  const rawPlugins = slugs(body.customPlugins)
+  const rawThemes = slugs(body.customThemes)
+  if (!plugins || !themes || !rawPlugins || !rawThemes) return { ok: false, error: 'plugins and themes are lists of slugs' }
+  if (rawPlugins.length + rawThemes.length > MAX_CUSTOM) return { ok: false, error: `name at most ${MAX_CUSTOM} other plugins and themes` }
+  const custom: Record<'plugins' | 'themes', string[]> = { plugins: [], themes: [] }
+  for (const [box, list] of [['plugins', rawPlugins], ['themes', rawThemes]] as const) {
+    for (const x of list) {
+      const p = parseCustom(x, box)
+      if (!p.ok) return { ok: false, error: p.error }
+      custom[box].push(p.slug)
+    }
+  }
+  if (plugins.length + themes.length + custom.plugins.length + custom.themes.length === 0) return { ok: false, error: 'select at least one plugin or theme' }
   if (plugins.length + themes.length > TM_MAX_SLUGS) return { ok: false, error: `select at most ${TM_MAX_SLUGS} plugins and themes` }
   const bad = [...plugins, ...themes].find((s) => !SLUG.test(s))
   if (bad !== undefined) return { ok: false, error: `${bad.slice(0, 40)} is not a plugin or theme slug` }
@@ -99,16 +121,16 @@ export function validateTmRequest(body: unknown): { ok: true; trapped: boolean; 
   return {
     ok: true,
     trapped: website.trim() !== '',
-    value: { locale: body.locale, plugins: [...new Set(plugins)], themes: [...new Set(themes)], reviewed, wporg, slack, github },
+    value: { locale: body.locale, plugins: [...new Set(plugins)], themes: [...new Set(themes)], customPlugins: [...new Set(custom.plugins)], customThemes: [...new Set(custom.themes)], reviewed, wporg, slack, github },
   }
 }
 
-export type TmPayloadRow = { path: string; kind: 'plugin' | 'theme'; slug: string; name: string; pct: number | null; installs: number; dataAt: string | null }
+export type TmPayloadRow = { path: string; kind: 'plugin' | 'theme'; slug: string; name: string; pct: number | null; installs: number | null; dataAt: string | null }
 export type TmPayload = {
   locale: string; set: string; rows: TmPayloadRow[]
   reviewed: string; wporg: string; slack: string; github: string; consent: true; source: 'gte-dashboard'; version: string
 }
-export type TmContext = { wpLocale: string; set: string; plugins: TmRow[]; themes: TmRow[]; pluginsAt: number | null; themesAt: number | null; version: string }
+export type TmContext = { wpLocale: string; set: string; plugins: TmRow[]; themes: TmRow[]; customPlugins: CustomRow[]; customThemes: CustomRow[]; pluginsAt: number | null; themesAt: number | null; version: string }
 
 /**
  * The submission for polyglots-admin, from the server's own rows: the numbers never come from the browser.
@@ -116,14 +138,26 @@ export type TmContext = { wpLocale: string; set: string; plugins: TmRow[]; theme
  */
 export function buildSubmission(req: TmRequest, c: TmContext): { payload: TmPayload } | { error: string } {
   const rows: TmPayloadRow[] = []
-  for (const [type, slugs, list, at] of [['plugins', req.plugins, c.plugins, c.pluginsAt], ['themes', req.themes, c.themes, c.themesAt]] as const) {
+  for (const [type, picked, named, list, customList, at] of [['plugins', req.plugins, req.customPlugins, c.plugins, c.customPlugins, c.pluginsAt], ['themes', req.themes, req.customThemes, c.themes, c.customThemes, c.themesAt]] as const) {
     const bySlug = new Map(list.map((r) => [r.slug, r]))
-    for (const slug of slugs) {
-      const r = bySlug.get(slug)
-      if (!r) return { error: `${slug} is not in the Top 500 ${type} of this locale` }
+    const customBySlug = new Map(customList.map((r) => [r.slug, r]))
+    const seen = new Set<string>()
+    for (const slug of [...picked, ...named]) {
+      if (seen.has(slug)) continue
+      seen.add(slug)
+      const top = bySlug.get(slug)
+      // A Top 500 pick must be in the list; a named slug uses the list row when it is there.
+      const custom = top ? null : named.includes(slug) ? customBySlug.get(slug) : null
+      if (!top && !custom) return { error: `${slug} is not in the Top 500 ${type} of this locale` }
+      const r = (top ?? custom)!
       const add = r.paths.filter((p) => p.state === 'new')
-      if (add.length === 0) return { error: `${r.name} is already in the TM` }
-      for (const p of add) rows.push({ path: p.path, kind: type === 'plugins' ? 'plugin' : 'theme', slug, name: r.name, pct: r.percent, installs: r.installs, dataAt: at === null ? null : new Date(at).toISOString() })
+      if (add.length === 0) return { error: `${top ? top.name : slug} is already in the TM` }
+      const kind = type === 'plugins' ? 'plugin' : 'theme'
+      for (const p of add) {
+        rows.push(top
+          ? { path: p.path, kind, slug, name: top.name, pct: top.percent, installs: top.installs, dataAt: at === null ? null : new Date(at).toISOString() }
+          : { path: p.path, kind, slug, name: slug, pct: null, installs: null, dataAt: null })
+      }
     }
   }
   return {
@@ -249,7 +283,7 @@ export function createTmService(d: TmServiceDeps) {
   }
 
   return {
-    async view(key: string): Promise<{ wpLocale: string; plugins: Section; themes: Section; tmError: string | null } | null> {
+    async view(key: string): Promise<{ wpLocale: string; plugins: Section; themes: Section; inTm: string[]; excluded: string[]; tmError: string | null } | null> {
       const info = d.locale(key)
       if (!info?.wpLocale) return null
       const f = await filesFor(info.wpLocale)
@@ -257,7 +291,12 @@ export function createTmService(d: TmServiceDeps) {
         const t = d.topRows(key, type)
         return { rows: t.rows ? tmRows(type, t.rows, f?.core ?? EMPTY, f?.locale ?? EMPTY) : null, fetchedAt: t.fetchedAt, pending: t.pending }
       }
-      return { wpLocale: info.wpLocale, plugins: section('plugins'), themes: section('themes'), tmError: f ? null : READ_ERROR }
+      // For the custom preview: the paths in the locale's TM, and the core paths the locale excluded.
+      const core = f?.core ?? EMPTY
+      const loc = f?.locale ?? EMPTY
+      const inTm = [...new Set([...loc.paths, ...[...core.paths].filter((p) => !loc.exclude.has(p))])].sort()
+      const excluded = [...core.paths].filter((p) => loc.exclude.has(p) && !loc.paths.has(p)).sort()
+      return { wpLocale: info.wpLocale, plugins: section('plugins'), themes: section('themes'), inTm, excluded, tmError: f ? null : READ_ERROR }
     },
 
     async submit(body: unknown, ip: string): Promise<Answer> {
@@ -274,7 +313,7 @@ export function createTmService(d: TmServiceDeps) {
       }
       const p = section('plugins')
       const t = section('themes')
-      const built = buildSubmission(v.value, { wpLocale: info.wpLocale, set: setOf(v.value.locale), plugins: p.rows, themes: t.rows, pluginsAt: p.at, themesAt: t.at, version: d.version })
+      const built = buildSubmission(v.value, { wpLocale: info.wpLocale, set: setOf(v.value.locale), plugins: p.rows, themes: t.rows, customPlugins: tmCustomRows('plugins', v.value.customPlugins, f.core, f.locale), customThemes: tmCustomRows('themes', v.value.customThemes, f.core, f.locale), pluginsAt: p.at, themesAt: t.at, version: d.version })
       if ('error' in built) return { status: 400, body: { error: built.error } }
       if (!limiter.take(ip)) return { status: 429, body: { error: `You sent ${TM_SENDS_PER_HOUR} lists this hour. Try again later.` } }
       let r: Answer

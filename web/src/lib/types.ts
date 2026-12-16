@@ -54,4 +54,4 @@ export type Extras = {
 export type TmPathState = 'new' | 'in-tm' | 'excluded'
 export type TmRow = { type: ProjectType; slug: string; name: string; installs: number; percent: number; paths: { path: string; state: TmPathState }[] }
 export type TmSection = { rows: TmRow[] | null; fetchedAt: number | null; pending: boolean }
-export type TmData = { wpLocale: string; plugins: TmSection; themes: TmSection; tmError: string | null }
+export type TmData = { wpLocale: string; plugins: TmSection; themes: TmSection; inTm: string[]; excluded: string[]; tmError: string | null }

@@ -41,3 +41,20 @@ test('autoPanels: the TM view refreshes old Top 500 lists like the Top 500 view'
   const x = { pausedUntil: null, minAgeMs: 1000, waiting: {}, requests: null, top: { plugins: p(null), themes: p(5000) } }
   assert.deepEqual(autoPanels('tm', 'most', x, 5500, new Map()), ['stats:plugins'])
 })
+
+import { customPreview } from '../web/src/lib/tm.ts'
+
+test('customPreview: each entry with what it adds, an error, or its Top 500 row', () => {
+  const inTm = new Set(['wp-plugins/akismet/dev', 'wp-plugins/akismet/dev-readme', 'wp-plugins/bbpress/dev'])
+  const excluded = new Set(['wp/dev'])
+  const top = new Set(['contact-form-7'])
+  const p = customPreview('hello-dolly\nwp-themes/astra, akismet\nbbpress\ncontact-form-7', 'plugins', inTm, excluded, top)
+  assert.deepEqual(p.map((x) => [x.input, x.slug, x.adds, x.note]), [
+    ['hello-dolly', 'hello-dolly', 2, 'adds dev + dev-readme · not checked'],
+    ['wp-themes/astra', null, 0, 'wp-themes/astra: a theme, not a plugin'],
+    ['akismet', 'akismet', 0, 'already in the TM'],
+    ['bbpress', 'bbpress', 1, 'adds dev-readme (dev is in the TM) · not checked'],
+    ['contact-form-7', 'contact-form-7', 2, 'adds dev + dev-readme · in the Top 500 list'],
+  ])
+  assert.deepEqual(customPreview('neve', 'themes', inTm, excluded, new Set()).map((x) => x.note), ['adds wp-themes/neve · not checked'])
+})

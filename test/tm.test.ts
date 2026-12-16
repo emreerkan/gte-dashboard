@@ -4,7 +4,7 @@ import http from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildSubmission, createSendLimiter, createTmData, createTmSender, parseTmYaml, tmRows, validateTmRequest, type TmFiles } from '../src/tm.ts'
+import { buildSubmission, createSendLimiter, createTmData, createTmSender, parseTmYaml, tmCustomRows, tmRows, validateTmRequest, type TmFiles } from '../src/tm.ts'
 import type { StatRow } from '../src/wporg-pages.ts'
 
 const row = (slug: string, percent: number, type: 'plugins' | 'themes' = 'plugins', installs = 1000): StatRow =>
@@ -53,7 +53,7 @@ test('validateTmRequest: accepts a complete request, trims names, drops a leadin
   assert.equal(r.ok, true)
   if (!r.ok) return
   assert.equal(r.trapped, false)
-  assert.deepEqual(r.value, { locale: 'tr', plugins: ['contact-form-7'], themes: ['astra'], reviewed: 'Translated and reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: 'some-user' })
+  assert.deepEqual(r.value, { locale: 'tr', plugins: ['contact-form-7'], themes: ['astra'], customPlugins: [], customThemes: [], reviewed: 'Translated and reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: 'some-user' })
 })
 
 test('validateTmRequest: the honeypot is not an error, only trapped', () => {
@@ -87,8 +87,8 @@ test('validateTmRequest: one-line errors for what the person can fix', () => {
 test('buildSubmission: expands slugs from the stored Top 500, drops paths already in the TM, and attaches the estimates', () => {
   const plugins = tmRows('plugins', [row('contact-form-7', 95, 'plugins', 5_000_000), row('akismet', 80)], files([]), files(['wp-plugins/akismet/dev']))
   const themes = tmRows('themes', [row('astra', 92, 'themes', 1_000_000)], files([]), files([]))
-  const req = { locale: 'tr', plugins: ['contact-form-7', 'akismet'], themes: ['astra'], reviewed: 'Reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: '' }
-  const r = buildSubmission(req, { wpLocale: 'tr_TR', set: 'default', plugins, themes, pluginsAt: 1000, themesAt: 2000, version: '0.17.0' })
+  const req = { locale: 'tr', plugins: ['contact-form-7', 'akismet'], themes: ['astra'], customPlugins: [], customThemes: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'someuser', slack: 'Some User', github: '' }
+  const r = buildSubmission(req, { wpLocale: 'tr_TR', set: 'default', plugins, themes, customPlugins: [], customThemes: [], pluginsAt: 1000, themesAt: 2000, version: '0.17.0' })
   assert.ok('payload' in r)
   if (!('payload' in r)) return
   const p = r.payload
@@ -102,8 +102,8 @@ test('buildSubmission: expands slugs from the stored Top 500, drops paths alread
 
 test('buildSubmission: a slug that is not in the stored Top 500, or a row already fully in the TM, is an error', () => {
   const plugins = tmRows('plugins', [row('akismet', 80)], files([]), files(['wp-plugins/akismet/dev', 'wp-plugins/akismet/dev-readme']))
-  const ctx = { wpLocale: 'tr_TR', set: 'default', plugins, themes: [], pluginsAt: 1, themesAt: null, version: '0.17.0' }
-  const base = { locale: 'tr', themes: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'u', slack: 's', github: '' }
+  const ctx = { wpLocale: 'tr_TR', set: 'default', plugins, themes: [], customPlugins: [], customThemes: [], pluginsAt: 1, themesAt: null, version: '0.17.0' }
+  const base = { locale: 'tr', themes: [], customPlugins: [], customThemes: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'u', slack: 's', github: '' }
   const a = buildSubmission({ ...base, plugins: ['nope'] }, ctx)
   assert.ok('error' in a && /nope is not in the Top 500/.test(a.error))
   const b = buildSubmission({ ...base, plugins: ['akismet'] }, ctx)
@@ -240,4 +240,50 @@ test('service submit: errors the person can read; the per-IP limit; polyglots-ad
   const broken = await service({ send: async () => { throw new Error('ENOENT') } }).s.submit(body(), 'e')
   assert.equal(broken.status, 502)
   assert.match((broken.body as { error: string }).error, /could not send/)
+})
+
+test('validateTmRequest: custom plugins and themes are parsed; a bad entry is a one-line error; custom alone is enough', () => {
+  const r = validateTmRequest(body({ plugins: [], customPlugins: ['https://wordpress.org/plugins/hello-dolly/', 'wp-plugins/akismet/dev'], customThemes: ['neve'] }))
+  assert.equal(r.ok, true)
+  if (r.ok) assert.deepEqual([r.value.customPlugins, r.value.customThemes], [['hello-dolly', 'akismet'], ['neve']])
+  const bad = validateTmRequest(body({ customThemes: ['wp-plugins/x'] }))
+  assert.ok(!bad.ok && /a plugin, not a theme/.test(bad.error))
+  const many = validateTmRequest(body({ customPlugins: Array.from({ length: 51 }, (_, i) => `p${i}`) }))
+  assert.ok(!many.ok && /at most 50/.test(many.error))
+})
+
+test('buildSubmission: a custom slug outside the Top 500 is sent without numbers; one in the Top 500 uses its row', () => {
+  const core = files([])
+  const locale = files(['wp-plugins/akismet/dev', 'wp-plugins/akismet/dev-readme'])
+  const plugins = tmRows('plugins', [row('contact-form-7', 95)], core, locale)
+  const custom = tmCustomRows('plugins', ['hello-dolly', 'contact-form-7'], core, locale)
+  const req = { locale: 'tr', plugins: [], themes: [], customPlugins: ['hello-dolly', 'contact-form-7'], customThemes: [], reviewed: 'Reviewed by the tr_TR team.', wporg: 'u', slack: 's', github: '' }
+  const ctx = { wpLocale: 'tr_TR', set: 'default', plugins, themes: [], customPlugins: custom, customThemes: [], pluginsAt: 1000, themesAt: null, version: '0.17.2' }
+  const r = buildSubmission(req, ctx)
+  assert.ok('payload' in r)
+  if (!('payload' in r)) return
+  assert.deepEqual(r.payload.rows.map((x) => [x.path, x.pct, x.installs, x.dataAt]), [
+    ['wp-plugins/hello-dolly/dev', null, null, null],
+    ['wp-plugins/hello-dolly/dev-readme', null, null, null],
+    ['wp-plugins/contact-form-7/dev', 95, 1000, new Date(1000).toISOString()],
+    ['wp-plugins/contact-form-7/dev-readme', 95, 1000, new Date(1000).toISOString()],
+  ])
+  assert.equal(r.payload.rows[0].name, 'hello-dolly')
+  const dup = buildSubmission({ ...req, plugins: ['contact-form-7'] }, ctx)
+  assert.ok('payload' in dup && dup.payload.rows.length === 4, 'a slug picked twice is sent once')
+  const inTm = buildSubmission({ ...req, customPlugins: ['akismet'] }, { ...ctx, customPlugins: tmCustomRows('plugins', ['akismet'], core, locale) })
+  assert.ok('error' in inTm && /akismet is already in the TM/.test(inTm.error))
+})
+
+test('service view: the TM paths and the excluded core paths, for the custom preview', async () => {
+  const { s } = service()
+  const v = await s.view('tr')
+  assert.deepEqual([v!.inTm, v!.excluded], [['wp-plugins/akismet/dev'], []])
+})
+
+test('service submit: a custom plugin goes out with pct null', async () => {
+  const { s, sent } = service()
+  assert.equal((await s.submit(body({ plugins: [], customPlugins: ['hello-dolly'] }), 'z')).status, 200)
+  const p = sent[0] as { rows: { path: string; pct: number | null }[] }
+  assert.deepEqual(p.rows.map((r) => [r.path, r.pct]), [['wp-plugins/hello-dolly/dev', null], ['wp-plugins/hello-dolly/dev-readme', null]])
 })
