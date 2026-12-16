@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-17
+
+### Added
+
+- TM proposals: a "Select 100 %" button on each Top 500 panel selects every plugin or theme at 100 % (the estimate for the whole project) that can still be picked. It adds to the selection and shows how many rows it adds.
+
 ## [0.19.0] - 2026-12-17
 
 ### Added
@@ -276,7 +282,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...v0.17.1
