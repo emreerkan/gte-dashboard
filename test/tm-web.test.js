@@ -90,3 +90,9 @@ test('tmYaml: entries to paste under projects:, the format polyglots-admin build
     + '  - path: wp-themes/t\n    added: 2026-12-17\n    by: emre\n    reviewed: Reviewed by the tr_TR team.\n')
   assert.equal(tmYaml([], { added: '2026-12-17', by: 'emre', reviewed: 'x' }), '')
 })
+
+test('tmFullIds: the rows at 100 % that can be picked', async () => {
+  const { tmFullIds } = await import('../web/src/lib/tm.ts')
+  const at = (slug, percent, states = ['new', 'new']) => ({ ...r(slug, states), percent })
+  assert.deepEqual(tmFullIds([at('a', 100), at('b', 99), at('c', 100, ['in-tm', 'in-tm']), at('d', 100, ['in-tm', 'new'])]), ['plugins:a', 'plugins:d'])
+})

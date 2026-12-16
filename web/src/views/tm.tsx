@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Send } from 'lucide-react'
+import { AlertTriangle, Check, CheckCheck, CheckCircle2, ChevronDown, ChevronRight, Copy, Send } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
@@ -16,7 +16,7 @@ import { useSelection } from '@/hooks/use-selection'
 import { api } from '@/lib/api'
 import { panelBlocked, panelSource, projectLink, queueText } from '@/lib/logic'
 import { PANEL_CARD, PANEL_HEADER } from '@/lib/panel-layout'
-import { customPreview, tmCount, tmNote, tmPaths, tmSelectable, tmShown, tmYaml, type CustomEntry } from '@/lib/tm'
+import { customPreview, tmCount, tmFullIds, tmNote, tmPaths, tmSelectable, tmShown, tmYaml, type CustomEntry } from '@/lib/tm'
 import type { ProjectType, TmData, TmRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -156,6 +156,8 @@ function TmCard({ d, type, rows, sel }: { d: Dashboard; type: ProjectType; rows:
   const p = d.extras?.top[type] ?? null
   const k = d.ui.locale!
   const mine = rows.filter(tmSelectable).map(id)
+  const full = tmFullIds(rows)
+  const fullLeft = full.filter((x) => !sel.selected.has(x)).length
   return (
     <Card className={PANEL_CARD}>
       <CardHeader className={PANEL_HEADER}>
@@ -167,6 +169,13 @@ function TmCard({ d, type, rows, sel }: { d: Dashboard; type: ProjectType; rows:
         <Busy on={panelBlocked(p)} label={queueText(d.extras?.queue) ?? undefined}>
           {!p?.data && rows.length === 0 ? <p className="text-sm text-muted-foreground">No data yet. Press Load to fetch the top 500.</p>
             : rows.length === 0 ? <p className="text-sm text-muted-foreground">Every {type === 'plugins' ? 'plugin' : 'theme'} of the top 500 is already in the TM.</p> : (
+            <div className="grid gap-2">
+            <div>
+              <Button size="sm" variant="outline" disabled={fullLeft === 0} onClick={() => sel.setAll(true, full)}
+                title={`Select every ${type === 'plugins' ? 'plugin' : 'theme'} at 100 % (the estimate for the whole ${type === 'plugins' ? 'plugin' : 'theme'})`}>
+                <CheckCheck aria-hidden="true" />Select 100 % ({fullLeft === 0 && full.length > 0 ? 'all selected' : fullLeft})
+              </Button>
+            </div>
             <div className="max-h-[32rem] overflow-auto rounded-md border">
               <Table>
                 <TableHeader>
@@ -194,6 +203,7 @@ function TmCard({ d, type, rows, sel }: { d: Dashboard; type: ProjectType; rows:
                   })}
                 </TableBody>
               </Table>
+            </div>
             </div>
           )}
         </Busy>

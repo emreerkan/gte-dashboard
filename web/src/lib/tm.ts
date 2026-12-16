@@ -16,6 +16,9 @@ export function tmNote(r: TmRow): string {
   return `adds ${add.map((p) => sub(p.path)).join(' + ')}${skip.length ? ` (${skip.map((p) => `${sub(p.path)} ${why(p.state)}`).join(', ')})` : ''}`
 }
 
+/** Selection ids of the rows at 100 % (the Top 500 estimate) that can be picked. */
+export const tmFullIds = (rows: TmRow[]): string[] => rows.filter((r) => tmSelectable(r) && r.percent >= 100).map((r) => `${r.type}:${r.slug}`)
+
 /** The rows to list: only the ones that can be picked, unless `all`. */
 export const tmShown = (rows: TmRow[], all: boolean): TmRow[] => (all ? rows : rows.filter(tmSelectable))
 
