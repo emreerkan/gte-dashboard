@@ -57,7 +57,10 @@ one-click links into translate.wordpress.org.
   this, and the maintainer checks each exact path before adding it. The server attaches the rows and their
   numbers from its own data and forwards them over a Unix socket (the receiver builds the `tm.yaml`
   entries); at most 5 sends per IP per hour.
-  The selection is kept in the browser per locale.
+  Plugins and themes outside the Top 500 can be named in two boxes (a slug, a project path or a
+  wordpress.org URL); only their shape is checked, and they are sent without numbers.
+  A collapsed "YAML output" section shows the `tm.yaml` entries of the current list (the same text
+  the receiver builds), with a copy button. The selection and the boxes are kept in the browser per locale.
 - Variants (`de/formal`, `ca-val`, …) are separate locales. A project without a
   set for the locale shows "no set", not 0 %.
 

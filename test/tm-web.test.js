@@ -58,3 +58,35 @@ test('customPreview: each entry with what it adds, an error, or its Top 500 row'
   ])
   assert.deepEqual(customPreview('neve', 'themes', inTm, excluded, new Set()).map((x) => x.note), ['adds wp-themes/neve · not checked'])
 })
+
+test('yamlScalar: plain when YAML reads it back the same, else double-quoted (as polyglots-admin)', async () => {
+  const { yamlScalar } = await import('../web/src/lib/tm.ts')
+  assert.equal(yamlScalar('Reviewed by the tr_TR team.'), 'Reviewed by the tr_TR team.')
+  assert.equal(yamlScalar('emre'), 'emre')
+  assert.equal(yamlScalar('Gözden geçirdi: ekip'), '"Gözden geçirdi: ekip"')
+  assert.equal(yamlScalar('yes'), '"yes"')
+  assert.equal(yamlScalar('123'), '"123"')
+  assert.equal(yamlScalar('@emre'), '"@emre"')
+  assert.equal(yamlScalar(''), '""')
+  assert.equal(yamlScalar('say "hi"'), '"say \\"hi\\""')
+})
+
+test('tmPaths: new paths in send order, plugins then themes, Top 500 picks before typed ones, each slug once', async () => {
+  const { tmPaths } = await import('../web/src/lib/tm.ts')
+  const plugins = [r('a', ['new', 'new']), r('b', ['in-tm', 'new']), r('c', ['new', 'new'])]
+  const themes = [r('t', ['new'], 'themes')]
+  const sel = new Set(['plugins:b', 'plugins:a', 'themes:t', 'plugins:gone'])
+  const custom = (slug, paths = [`wp-plugins/${slug}/dev`, `wp-plugins/${slug}/dev-readme`], error = false) => ({ input: slug, slug, adds: paths.length, paths, note: '', error })
+  assert.deepEqual(tmPaths(plugins, themes, sel, [custom('x'), custom('a'), custom('bad', [], true)], [custom('neve', ['wp-themes/neve'])]), [
+    'wp-plugins/a/dev', 'wp-plugins/a/dev-readme', 'wp-plugins/b/dev-readme', 'wp-plugins/x/dev', 'wp-plugins/x/dev-readme',
+    'wp-themes/t', 'wp-themes/neve',
+  ])
+})
+
+test('tmYaml: entries to paste under projects:, the format polyglots-admin builds', async () => {
+  const { tmYaml } = await import('../web/src/lib/tm.ts')
+  assert.equal(tmYaml(['wp-plugins/a/dev', 'wp-themes/t'], { added: '2026-12-17', by: 'emre', reviewed: 'Reviewed by the tr_TR team.' }),
+    '  - path: wp-plugins/a/dev\n    added: 2026-12-17\n    by: emre\n    reviewed: Reviewed by the tr_TR team.\n'
+    + '  - path: wp-themes/t\n    added: 2026-12-17\n    by: emre\n    reviewed: Reviewed by the tr_TR team.\n')
+  assert.equal(tmYaml([], { added: '2026-12-17', by: 'emre', reviewed: 'x' }), '')
+})

@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertTriangle, Send } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Send } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Busy } from '@/components/busy'
 import { PanelStatus } from '@/components/panel-status'
@@ -16,7 +16,7 @@ import { useSelection } from '@/hooks/use-selection'
 import { api } from '@/lib/api'
 import { panelBlocked, panelSource, projectLink, queueText } from '@/lib/logic'
 import { PANEL_CARD, PANEL_HEADER } from '@/lib/panel-layout'
-import { customPreview, tmCount, tmNote, tmSelectable, tmShown, type CustomEntry } from '@/lib/tm'
+import { customPreview, tmCount, tmNote, tmPaths, tmSelectable, tmShown, tmYaml, type CustomEntry } from '@/lib/tm'
 import type { ProjectType, TmData, TmRow } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString('en')
@@ -107,6 +107,13 @@ export function TmView({ d }: { d: Dashboard }) {
     paths: picked500.paths + [...extraPlugins, ...extraThemes].reduce((n, e) => n + e.adds, 0),
   }
   const customErrors = [...customPlugins, ...customThemes].filter((e) => e.error).length
+  // The send form's reviewed and username fields: also the `reviewed` and `by` of the YAML output.
+  const [reviewed, setReviewed] = useState('')
+  const [wporg, setWporg] = useState('')
+  const placeholder = `Translated and reviewed by the ${tm?.wpLocale ?? k} team.`
+  const yaml = tmYaml(tmPaths(plugins, themes, sel.selected, customPlugins, customThemes), {
+    added: new Date(d.now()).toISOString().slice(0, 10), by: wporg.trim().replace(/^@/, ''), reviewed: reviewed.trim() || placeholder,
+  })
   return (
     <div className="space-y-4">
       <p className="max-w-3xl text-sm text-muted-foreground">
@@ -137,9 +144,10 @@ export function TmView({ d }: { d: Dashboard }) {
           <CustomBox label="Themes" placeholder={'astra\nhttps://wordpress.org/themes/neve/'} value={customText.themes} onChange={(v) => setCustom({ ...customText, themes: v })} entries={customThemes} />
         </CardContent>
       </Card>
-      <SendForm k={k} wpLocale={tm?.wpLocale ?? null} count={count} disabled={!tm || Boolean(tm.tmError)} blocked={customErrors > 0 ? `Remove or correct the ${customErrors === 1 ? 'entry' : `${customErrors} entries`} marked in red under Other plugins and themes.` : null}
+      <SendForm placeholder={placeholder} reviewed={reviewed} setReviewed={setReviewed} wporg={wporg} setWporg={setWporg} k={k} count={count} disabled={!tm || Boolean(tm.tmError)} blocked={customErrors > 0 ? `Remove or correct the ${customErrors === 1 ? 'entry' : `${customErrors} entries`} marked in red under Other plugins and themes.` : null}
         selected={sel.selected} customPlugins={customPlugins.filter((e) => !e.error).map((e) => e.input)} customThemes={customThemes.filter((e) => !e.error).map((e) => e.input)}
         onSent={() => { sel.clear(); setCustom({ plugins: '', themes: '' }) }} />
+      <YamlOutput yaml={yaml} file={`locales/${tm?.wpLocale ?? k}/tm.yaml`} />
     </div>
   )
 }
@@ -212,15 +220,64 @@ function CustomBox({ label, placeholder, value, onChange, entries }: { label: st
   )
 }
 
-function SendForm({ k, wpLocale, count, disabled, blocked, selected, customPlugins, customThemes, onSent }: { k: string; wpLocale: string | null; count: { plugins: number; themes: number; paths: number }; disabled: boolean; blocked: string | null; selected: ReadonlySet<string>; customPlugins: string[]; customThemes: string[]; onSent: () => void }) {
-  const [reviewed, setReviewed] = useState('')
-  const [wporg, setWporg] = useState('')
+/**
+ * The tm.yaml entries of the current list, built in the browser as polyglots-admin builds them.
+ * Hidden until opened; the copy button works either way.
+ */
+function YamlOutput({ yaml, file }: { yaml: string; file: string }) {
+  const [open, setOpen] = useState(false)
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const entries = yaml ? yaml.split('\n  - ').length : 0
+  useEffect(() => {
+    if (state === 'idle') return
+    const t = window.setTimeout(() => setState('idle'), 2000)
+    return () => window.clearTimeout(t)
+  }, [state])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(yaml)
+      setState('copied')
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <button type="button" className="flex items-center gap-1.5" aria-expanded={open} aria-controls="tm-yaml" onClick={() => setOpen(!open)}>
+            {open ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
+            YAML output
+          </button>
+        </CardTitle>
+        <CardDescription>
+          The entries for <code>{file}</code>, to paste under <code>projects:</code>. They follow the list above and the form fields.
+        </CardDescription>
+        <CardAction>
+          <Button size="sm" variant="outline" disabled={entries === 0} onClick={() => void copy()} aria-live="polite"
+            title={state === 'failed' ? 'The browser did not allow access to the clipboard' : 'Copy the YAML'}>
+            {state === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {open && (
+        <CardContent id="tm-yaml">
+          {yaml
+            ? <pre className="max-h-[32rem] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">{yaml}</pre>
+            : <p className="text-sm text-muted-foreground">Pick a plugin or theme, or name one above, to build the entries.</p>}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+function SendForm({ placeholder, reviewed, setReviewed, wporg, setWporg, k, count, disabled, blocked, selected, customPlugins, customThemes, onSent }: { placeholder: string; reviewed: string; setReviewed: (v: string) => void; wporg: string; setWporg: (v: string) => void; k: string; count: { plugins: number; themes: number; paths: number }; disabled: boolean; blocked: string | null; selected: ReadonlySet<string>; customPlugins: string[]; customThemes: string[]; onSent: () => void }) {
   const [slack, setSlack] = useState('')
   const [github, setGithub] = useState('')
   const [website, setWebsite] = useState('')
   const [consent, setConsent] = useState(false)
   const [state, setState] = useState<{ sending: boolean; error: string | null; sent: number | null }>({ sending: false, error: null, sent: null })
-  const placeholder = `Translated and reviewed by the ${wpLocale ?? k} team.`
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
