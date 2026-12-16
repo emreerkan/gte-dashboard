@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-16
+
+### Added
+
+- TM proposals: a new view where a GTE picks Top 500 plugins and themes for the locale's translation memory in polyglots-data and sends the list to its maintainer, with their WordPress.org, Slack and (optional) GitHub usernames and one sentence on who reviewed the translations. A plugin adds its `dev` and `dev-readme` projects, a theme its one project; projects already in the TM cannot be picked. The % is the Top 500 figure, an estimate: no request goes to translate.wordpress.org for this. The server builds the `tm.yaml` entries and forwards them over a Unix socket (`TM_SUBMIT_SOCKET`); without it the view is not shown. At most 5 sends per IP per hour.
+
 ## [0.16.2] - 2026-12-14
 
 ### Changed
@@ -248,7 +254,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.15.1...v0.16.0
