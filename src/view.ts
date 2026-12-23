@@ -16,10 +16,13 @@ export type Row = {
   waiting: number | null
   untranslated: number | null
   fuzzy: number | null
+  /** Strings without an approved translation, whatever their status. */
+  left: number | null
   lastModified: string | null
   needsTranslation: boolean
   needsReview: boolean
-  links: ReturnType<typeof links> | null
+  /** changesRequested: null unless some strings left are in none of the three counts. */
+  links: (Omit<ReturnType<typeof links>, 'changesRequested'> & { changesRequested: string | null }) | null
   /** Place in a running refresh: being fetched now, waiting in the queue, or neither. */
   refresh: 'current' | 'queued' | null
 }
@@ -58,7 +61,7 @@ export function buildStatus(key: string, projects: Project[], store: Store, rs: 
   const rows: Row[] = projects.map((p) => {
     const e = store.get(p.path)
     const refresh: Row['refresh'] = rs.progress?.current === p.path ? 'current' : queued.has(p.path) ? 'queued' : null
-    const base = { path: p.path, label: p.label, refresh, fetchedAt: e?.fetchedAt ?? null, error: e?.error ?? null, percent: null, waiting: null, untranslated: null, fuzzy: null, lastModified: null, needsTranslation: false, needsReview: false, links: null }
+    const base = { path: p.path, label: p.label, refresh, fetchedAt: e?.fetchedAt ?? null, error: e?.error ?? null, percent: null, waiting: null, untranslated: null, fuzzy: null, left: null, lastModified: null, needsTranslation: false, needsReview: false, links: null }
     if (!e?.sets) return { ...base, state: e?.error ? 'error' : 'loading', stale: false }
     anyData = true
     const stale = e.errorAt !== null && e.fetchedAt !== null && e.errorAt > e.fetchedAt
@@ -66,6 +69,11 @@ export function buildStatus(key: string, projects: Project[], store: Store, rs: 
     if (!s) return { ...base, state: 'no-set', stale }
     info ??= { key, name: s.name, wpLocale: s.wpLocale }
     if (info.wpLocale === null && s.wpLocale !== null) info.wpLocale = s.wpLocale
+    const left = s.all - s.current
+    // The API has no count for changes requested. One string can have several waiting suggestions, so the
+    // three counts can add up to more than what is left; when they add up to less, the rest is held there.
+    const held = left > s.waiting + s.untranslated + s.fuzzy
+    const l = links(p.path, s)
     return {
       ...base,
       state: 'ok',
@@ -74,10 +82,11 @@ export function buildStatus(key: string, projects: Project[], store: Store, rs: 
       waiting: s.waiting,
       untranslated: s.untranslated,
       fuzzy: s.fuzzy,
+      left,
       lastModified: s.lastModified,
-      needsTranslation: s.untranslated + s.fuzzy > 0,
+      needsTranslation: s.untranslated + s.fuzzy > 0 || held,
       needsReview: s.waiting > 0,
-      links: links(p.path, s),
+      links: { ...l, changesRequested: held ? l.changesRequested : null },
     }
   })
   if (anyData && info === null) return null

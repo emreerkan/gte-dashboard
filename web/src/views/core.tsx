@@ -24,6 +24,7 @@ const COLS: { key: SortKey; label: string; num?: boolean }[] = [
   { key: 'waiting', label: 'Waiting', num: true },
   { key: 'untranslated', label: 'Untranslated', num: true },
   { key: 'fuzzy', label: 'Fuzzy', num: true },
+  { key: 'left', label: 'Left', num: true },
   { key: 'age', label: 'Age', num: true },
 ]
 
@@ -31,6 +32,17 @@ function Count({ value, href }: { value: number | null; href: string | undefined
   if (value === null) return <span className="text-muted-foreground" />
   if (value === 0 || !href) return <span className="text-muted-foreground">0</span>
   return <a target="_blank" rel="noreferrer" className="font-medium link" href={href}>{value.toLocaleString('en')}</a>
+}
+
+/** Strings without an approved translation; a link when some of them are in no other column. */
+function Left({ r }: { r: Row }) {
+  if (r.left === null || r.left === undefined) return null
+  if (r.left === 0) return <span className="text-muted-foreground">0</span>
+  const text = r.left.toLocaleString('en')
+  const href = r.links?.changesRequested
+  return href
+    ? <a target="_blank" rel="noreferrer" className="font-medium link" href={href} title="Some of these strings have changes requested, which no other column counts. Open them.">{text}</a>
+    : <span title="Strings without an approved translation">{text}</span>
 }
 
 export function CoreView({ d }: { d: Dashboard }) {
@@ -178,9 +190,10 @@ function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit,
           <TableCell className="text-right tabular-nums"><Count value={r.waiting} href={r.links?.waiting} /></TableCell>
           <TableCell className="text-right tabular-nums"><Count value={r.untranslated} href={r.links?.untranslated} /></TableCell>
           <TableCell className="text-right tabular-nums"><Count value={r.fuzzy} href={r.links?.fuzzy} /></TableCell>
+          <TableCell className="text-right tabular-nums"><Left r={r} /></TableCell>
         </>
       ) : (
-        <TableCell colSpan={4} className="text-right text-muted-foreground">
+        <TableCell colSpan={5} className="text-right text-muted-foreground">
           {r.state === 'no-set' ? 'no set' : r.state === 'loading' ? 'loading…' : `error: ${r.error}`}
         </TableCell>
       )}

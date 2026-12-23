@@ -52,8 +52,8 @@ export function splitLocaleKey(key: string): { locale: string; slug: string } {
   return i === -1 ? { locale: key, slug: 'default' } : { locale: key.slice(0, i), slug: key.slice(i + 1) }
 }
 
-export function links(path: string, s: Pick<SetStats, 'locale' | 'slug'>): { set: string; waiting: string; untranslated: string; fuzzy: string } {
+export function links(path: string, s: Pick<SetStats, 'locale' | 'slug'>): { set: string; waiting: string; untranslated: string; fuzzy: string; changesRequested: string } {
   const set = `${SITE_BASE}${path}/${s.locale}/${s.slug}/`
   const f = (status: string) => `${set}?filters%5Bstatus%5D=${status}`
-  return { set, waiting: f('waiting'), untranslated: f('untranslated'), fuzzy: f('fuzzy') }
+  return { set, waiting: f('waiting'), untranslated: f('untranslated'), fuzzy: f('fuzzy'), changesRequested: f('changesrequested') }
 }

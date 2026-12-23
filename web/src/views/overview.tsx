@@ -4,7 +4,7 @@ import { LocalePicker } from '@/components/locale-picker'
 import { ChangeStat } from '@/components/stat'
 import { Card, CardContent, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Dashboard, View } from '@/hooks/use-dashboard'
-import { derive } from '@/lib/derive'
+import { coreLeft, derive } from '@/lib/derive'
 import { CORE_MAX_AGE_MS, coreOldest, formatAge } from '@/lib/logic'
 import type { Panel } from '@/lib/types'
 
@@ -23,6 +23,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
   }
   const x = derive(status, extras, ui.branches, ui.order, d.hidden, d.done)
   const now = d.now()
+  const left = coreLeft(status?.rows ?? [])
   const oldest = coreOldest(status?.rows ?? [])
   const coreFoot = oldest === null ? 'No data yet' : `Updated ${formatAge(now - oldest)} ago${now - oldest > CORE_MAX_AGE_MS ? ' · old' : ''}`
   const age = (p: Panel<unknown> | null | undefined) =>
@@ -42,6 +43,7 @@ export function OverviewView({ d }: { d: Dashboard }) {
           <>
             <p>{x.tabs.review} to review · {x.tabs.translate} to translate ({ui.branches === 'latest' ? 'latest 3 branches' : 'all branches'})</p>
             <p><span className="tabular-nums">{n(x.totals.waiting)}</span> waiting · <span className="tabular-nums">{n(x.totals.fuzzy)}</span> fuzzy · <span className="tabular-nums">{n(x.totals.untranslated)}</span> untranslated strings</p>
+            {left !== null && <p><span className="tabular-nums">{n(left)}</span> left in WordPress core (development)</p>}
           </>
         ) : 'Loading…'}
         foot={coreFoot} alert={x.tabs.work > 0} />

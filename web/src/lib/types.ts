@@ -3,7 +3,7 @@ import type { ProjectRef, RowLike } from './logic.ts'
 
 export type LocaleInfo = { key: string; name: string; wpLocale: string | null }
 
-export type Links = { set: string; waiting: string; untranslated: string; fuzzy: string }
+export type Links = { set: string; waiting: string; untranslated: string; fuzzy: string; /** Older servers do not send it. */ changesRequested?: string | null }
 export type Row = RowLike & { stale: boolean; error: string | null; lastModified: string | null; links: Links | null; refresh: 'current' | 'queued' | null }
 
 export type Progress = { done: number; total: number; etaMs: number }
