@@ -9,6 +9,14 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Added
+
+- Projects: a "Left" column with every string that has no approved translation. When some of them are in none of the other columns, it links to the "changes requested" filter. The Overview shows the strings left in the four WordPress core development projects together.
+
+### Fixed
+
+- Projects: a project whose only strings left have changes requested now shows under "Needs work" and "Translate".
+
 ## [0.20.0] - 2026-12-17
 
 ### Added

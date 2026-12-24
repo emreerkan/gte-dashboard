@@ -1,7 +1,7 @@
 // Pure helpers for the dashboard page. No DOM, no React; tested in test/logic.test.js.
 
 export type Tab = 'work' | 'review' | 'translate' | 'all'
-export type SortKey = 'work' | 'label' | 'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'age'
+export type SortKey = 'work' | 'label' | 'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'left' | 'age'
 export type RowLike = {
   path: string
   label: string
@@ -10,6 +10,8 @@ export type RowLike = {
   waiting: number | null
   untranslated: number | null
   fuzzy: number | null
+  /** Strings without an approved translation. Older servers do not send it. */
+  left?: number | null
   fetchedAt: number | null
   needsReview: boolean
   needsTranslation: boolean
@@ -36,11 +38,12 @@ export function countTabs(rows: RowLike[]): Record<Tab, number> {
   }
 }
 
-const VALUE: Record<'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'age', (r: RowLike) => number> = {
+const VALUE: Record<'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'left' | 'age', (r: RowLike) => number> = {
   percent: (r) => r.percent ?? 0,
   waiting: (r) => r.waiting ?? 0,
   untranslated: (r) => r.untranslated ?? 0,
   fuzzy: (r) => r.fuzzy ?? 0,
+  left: (r) => r.left ?? 0,
   // Larger age = older = smaller fetchedAt.
   age: (r) => (r.fetchedAt === null ? Infinity : -r.fetchedAt),
 }

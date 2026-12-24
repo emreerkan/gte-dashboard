@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { derive, listCount, queueTotals, stringTotals } from '../web/src/lib/derive.ts'
+import { coreLeft, derive, listCount, queueTotals, stringTotals } from '../web/src/lib/derive.ts'
 import { applyBranchFilter, branchOf, coreOldest, countTabs, filterRows, formatAge, formatEta, latestBranches, latestOnly, localeFromSearch, startLocale, hiddenFor, toggleHidden, doneFor, toggleDone, pruneDone, splitRequests, setDone, selectionState, openTabs, projectPath, namesText, rangeIds, panelBlocked, panelSource, recentFrom, visitRecent, removeRecent, RECENT_MAX, localeRefresh, queueText, activePause, autoPanels, coreLock, durationText, resumeText, rowLimitState, sortRows, unknownNote, viewDue, shortcuts, projectLink, otherLocales, queueScope } from '../web/src/lib/logic.ts'
 
 const r = (o) => ({ path: 'x', label: 'x', state: 'ok', waiting: 0, untranslated: 0, fuzzy: 0, percent: 100, fetchedAt: 0, needsReview: false, needsTranslation: false, ...o })
@@ -50,6 +50,19 @@ test('sortRows by label and age', () => {
   const rows = [r({ path: '1', label: 'b', fetchedAt: 10 }), r({ path: '2', label: 'a', fetchedAt: 5 })]
   assert.deepEqual(sortRows(rows, 'label', 'asc').map((x) => x.label), ['a', 'b'])
   assert.deepEqual(sortRows(rows, 'age', 'desc').map((x) => x.path), ['2', '1'], 'oldest first')
+})
+
+test('sortRows by left; an older server sends none', () => {
+  const rows = [r({ path: 'none' }), r({ path: 'l5', left: 5 }), r({ path: 'l9', left: 9 })]
+  assert.deepEqual(sortRows(rows, 'left', 'desc').map((x) => x.path), ['l9', 'l5', 'none'])
+})
+
+test('coreLeft: the four development projects together, or null', () => {
+  const four = ['wp/dev', 'wp/dev/admin', 'wp/dev/admin/network', 'wp/dev/cc'].map((path, i) => r({ path, left: i + 1 }))
+  assert.equal(coreLeft([...four, r({ path: 'meta/forums', left: 50 }), r({ path: 'wp/7.1.x', left: 50 })]), 10)
+  assert.equal(coreLeft(four.slice(1)), null, 'a missing project would make the number too low')
+  assert.equal(coreLeft([...four.slice(1), r({ path: 'wp/dev', state: 'loading', left: null })]), null)
+  assert.equal(coreLeft([]), null)
 })
 
 test('formatAge', () => {

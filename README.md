@@ -4,12 +4,14 @@ A small dashboard for WordPress GTEs (General Translation Editors). Pick a local
 and see at once which WordPress core projects need translation or review, with
 one-click links into translate.wordpress.org.
 
-- **Needs work** (default tab): projects with untranslated or fuzzy strings, or
-  suggestions waiting for review. Sorted with the review queue first.
+- **Needs work** (default tab): projects with untranslated or fuzzy strings,
+  suggestions waiting for review, or strings with changes requested. Sorted with the review queue first.
 - **Review / Translate / All** tabs; sortable columns; per-row data age.
 - **WordPress branches**: the latest 3 release branches by default, or all
   (4.7.x and newer).
 - Each non-zero count links to that filter on translate.wordpress.org.
+- **Left**: every string without an approved translation (all minus current). The API has no count for
+  "changes requested"; when Left is higher than the other three columns together, it links to that filter.
 - **Open requests** for the locale from the Polyglots site (unresolved posts), each
   with the waiting / fuzzy counts of the plugin or theme it is about. It reads up to 100
   (10 feed pages, fewer when the feed ends); when the tenth page is full, the count shows "+" and the page says the older
@@ -18,7 +20,8 @@ one-click links into translate.wordpress.org.
   first reads every page of the list when it has at most 5 (24 projects each), one page after
   the other in the shared queue: the count and the string totals are then exact. Longer lists,
   and Oldest first, read page 1 only, and the count is a lower bound from the page count.
-- **Overview totals**: waiting, fuzzy and untranslated strings of the core projects in view;
+- **Overview totals**: waiting, fuzzy and untranslated strings of the core projects in view,
+  and the strings left in the four WordPress core development projects together;
   waiting/fuzzy and remaining strings of the plugin and theme lists ("at least" when not every
   page is read).
 - The **top 500** summary: how many are at the language pack level (90 %), which are

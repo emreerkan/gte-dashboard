@@ -51,6 +51,28 @@ test('needs-work flags for it', () => {
   assert.equal(s.now, NOW)
 })
 
+test('left is every string without an approved translation', () => {
+  const s = buildStatus('it', projects, seeded(), idle, NOW)!
+  assert.equal(row(s, 'wp/dev').left, 4)
+  assert.equal(row(s, 'meta/forums').left, 0)
+  assert.equal(row(buildStatus('de/formal', projects, seeded(), idle, NOW)!, 'meta/forums').left, null, 'no set')
+})
+
+test('strings in no other count still need work', () => {
+  const store = createStore(join(mkdtempSync(join(tmpdir(), 'gte-view-')), 'store.json'))
+  const set = (over: object) => ({ locale: 'mai', slug: 'default', name: 'Maithili', wp_locale: 'mai', current_count: 90, all_count: 100, untranslated_count: 0, waiting_count: 0, fuzzy_count: 0, percent_translated: 90, last_modified: null, ...over })
+  const save = (path: string, over: object) => store.saveOk(path, parseAnswer(JSON.stringify({ translation_sets: [set(over)] })), NOW)
+  save('wp/dev', {})
+  save('meta/forums', { waiting_count: 25 })
+  save('wp/7.1.x', { waiting_count: 6, fuzzy_count: 1 })
+  const s = buildStatus('mai', projects, store, idle, NOW)!
+  const flags = (path: string) => { const r = row(s, path); return [r.left, r.needsReview, r.needsTranslation, r.links!.changesRequested !== null] }
+  assert.deepEqual(flags('wp/dev'), [10, false, true, true], 'only changes requested')
+  assert.deepEqual(flags('meta/forums'), [10, true, false, false], 'several suggestions for one string: nothing to conclude')
+  assert.deepEqual(flags('wp/7.1.x'), [10, true, true, true])
+  assert.equal(row(s, 'wp/dev').links!.changesRequested, 'https://translate.wordpress.org/projects/wp/dev/mai/default/?filters%5Bstatus%5D=changesrequested')
+})
+
 test('never fetched is loading', () => {
   const s = buildStatus('it', projects, seeded(), idle, NOW)!
   assert.equal(row(s, 'wp/7.1.x').state, 'loading')

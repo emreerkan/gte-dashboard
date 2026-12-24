@@ -42,6 +42,13 @@ export function stringTotals(rows: Strings[]): { waiting: number; fuzzy: number;
   return { waiting: sum('waiting'), fuzzy: sum('fuzzy'), untranslated: sum('untranslated') }
 }
 
+const CORE_DEV = ['wp/dev', 'wp/dev/admin', 'wp/dev/admin/network', 'wp/dev/cc']
+/** Strings left in the four core development projects together; null until all four have data. */
+export function coreLeft(rows: { path: string; left?: number | null }[]): number | null {
+  const left = CORE_DEV.map((path) => rows.find((r) => r.path === path)?.left ?? null)
+  return left.includes(null) ? null : left.reduce<number>((n, v) => n + v!, 0)
+}
+
 /** Waiting/fuzzy and remaining strings of a plugin or theme list; exact only when every page is loaded. */
 export function queueTotals(p: QueuePanel | null): { waitingFuzzy: number; remaining: number; exact: boolean } | null {
   if (!p?.data) return null
