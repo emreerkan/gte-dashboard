@@ -9,6 +9,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 ### Added
 
 - Projects: five projects added to polyglots-data `core/tm.yaml`: Meta: Contributor Toolkit, Meta: Credits, Twenty Twenty-Three, Twenty Twenty-Two and WordPress Importer.
@@ -297,7 +299,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...v0.19.0
