@@ -1,5 +1,6 @@
 # Projects shown on the dashboard. Edit by hand; one path per line.
 # Started as a copy of the 56 core projects in polyglots-data core/tm.yaml (2026-12-01).
+# Synced with core/tm.yaml on 2026-12-25 (62 projects; wp-themes/ipsum is kept although core dropped it).
 # Release branches: 4 paths each (root, cc, admin, admin/network).
 projects:
   - path: wp/dev
@@ -35,11 +36,15 @@ projects:
   - path: meta/p2-breathe
   - path: meta/wp20
   - path: meta/playground
+  - path: meta/contributor-toolkit
+  - path: meta/credits
   - path: wp-themes/twentytwentyone
   - path: wp-themes/ipsum
   - path: wp-themes/twentytwentyfive
   - path: wp-themes/storefront
   - path: wp-themes/twentytwentyfour
+  - path: wp-themes/twentytwentythree
+  - path: wp-themes/twentytwentytwo
   - path: wp-plugins/ai-provider-for-anthropic/dev-readme
   - path: wp-plugins/ai/dev
   - path: wp-plugins/classic-editor/dev
@@ -60,6 +65,7 @@ projects:
   - path: wp-plugins/image-prioritizer/dev
   - path: wp-plugins/image-prioritizer/dev-readme
   - path: wp-plugins/secure-custom-fields/dev
+  - path: wp-plugins/wordpress-importer/dev
   # WordPress release branches, newest first. 4.7.x still gets security releases.
   - path: wp/7.1.x
   - path: wp/7.1.x/cc
@@ -172,9 +178,12 @@ labels:
   wp-plugins/bp-classic: BP Classic
   wp-plugins/ai: AI
   wp-plugins/ai-provider-for-anthropic: AI Provider for Anthropic
+  wp-plugins/wordpress-importer: WordPress Importer
   wp-themes/twentytwentyone: Twenty Twenty-One
   wp-themes/twentytwentyfour: Twenty Twenty-Four
   wp-themes/twentytwentyfive: Twenty Twenty-Five
+  wp-themes/twentytwentythree: Twenty Twenty-Three
+  wp-themes/twentytwentytwo: Twenty Twenty-Two
   wp-themes/ipsum: Ipsum
   meta/wordpress-org: WordPress.org
   meta/plugins-v3: Plugin Directory

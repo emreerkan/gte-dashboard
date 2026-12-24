@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Added
+
+- Projects: five projects added to polyglots-data `core/tm.yaml`: Meta: Contributor Toolkit, Meta: Credits, Twenty Twenty-Three, Twenty Twenty-Two and WordPress Importer.
+
 ## [0.21.0] - 2026-12-24
 
 ### Added
