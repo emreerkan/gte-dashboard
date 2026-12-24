@@ -9,6 +9,12 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-25
+
+### Fixed
+
+- Tests: the shipped `projects.yaml` test expects the 163 paths of 0.22.0 (0.22.0 was tagged with this test failing; it was not deployed).
+
 ## [0.22.0] - 2026-12-25
 
 ### Added
@@ -299,7 +305,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...v0.20.0

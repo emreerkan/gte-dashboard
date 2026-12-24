@@ -1,6 +1,6 @@
 # Projects shown on the dashboard. Edit by hand; one path per line.
 # Started as a copy of the 56 core projects in polyglots-data core/tm.yaml (2026-12-01).
-# Synced with core/tm.yaml on 2026-12-25 (62 projects; wp-themes/ipsum is kept although core dropped it).
+# Synced with core/tm.yaml on 2026-12-25 (62 projects). wp-themes/ipsum (the WordPress 7.2 default theme) is extra.
 # Release branches: 4 paths each (root, cc, admin, admin/network).
 projects:
   - path: wp/dev
