@@ -33,6 +33,16 @@ test('sortRows work order', () => {
   assert.equal(rows[0].path, 'w17', 'input not mutated')
 })
 
+test('sortRows work order counts strings held by changes requested', () => {
+  const rows = [
+    r({ path: 'u5', untranslated: 5, left: 5 }),
+    r({ path: 'held14', left: 14 }),
+    r({ path: 'u20', untranslated: 20, left: 20 }),
+    r({ path: 'w3', waiting: 3, left: 3 }),
+  ]
+  assert.deepEqual(sortRows(rows, 'work', 'desc').map((x) => x.path), ['w3', 'u20', 'held14', 'u5'])
+})
+
 test('sortRows keeps no-set, loading and error last on percent asc', () => {
   const rows = [
     r({ path: 'load', state: 'loading', percent: null }),

@@ -250,6 +250,10 @@ Thank you to everyone who has improved the GTE dashboard:
     ([#4](https://github.com/emreerkan/gte-dashboard/pull/4));
   - Open requests past the first 30 posts, and Done marks kept for posts past
     the list ([#5](https://github.com/emreerkan/gte-dashboard/pull/5)).
+- [Mayank Majeji](https://github.com/mayankmajeji):
+  - the "Left" column with strings that have changes requested, and the strings
+    left in WordPress core on the Overview
+    ([#8](https://github.com/emreerkan/gte-dashboard/pull/8)).
 
 ## License
 

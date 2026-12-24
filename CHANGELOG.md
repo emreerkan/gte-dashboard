@@ -16,6 +16,7 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 ### Fixed
 
 - Projects: a project whose only strings left have changes requested now shows under "Needs work" and "Translate".
+- Projects: the "Needs work" order counts strings with changes requested after the review queue, so such a project no longer sorts last.
 
 ## [0.20.0] - 2026-12-17
 

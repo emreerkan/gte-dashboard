@@ -50,13 +50,16 @@ const VALUE: Record<'percent' | 'waiting' | 'untranslated' | 'fuzzy' | 'left' | 
 
 /**
  * Returns a sorted copy. Rows without data (no-set, loading, error) always go
- * last. Key 'work': waiting desc, then untranslated + fuzzy desc, then label.
+ * last. Key 'work': waiting desc, then the strings left to translate desc
+ * (untranslated + fuzzy, or more when changes requested hold some), then label.
  */
 export function sortRows<R extends RowLike>(rows: R[], key: SortKey, dir: 'asc' | 'desc'): R[] {
   const sign = dir === 'asc' ? 1 : -1
   const byLabel = (a: RowLike, b: RowLike) => a.label.localeCompare(b.label, 'en')
+  // Strings left besides the waiting ones; `left` also counts changes requested.
+  const toDo = (r: RowLike) => Math.max(r.untranslated! + r.fuzzy!, (r.left ?? 0) - r.waiting!)
   const cmp = key === 'work'
-    ? (a: RowLike, b: RowLike) => sign * ((a.waiting! - b.waiting!) || ((a.untranslated! + a.fuzzy!) - (b.untranslated! + b.fuzzy!))) || byLabel(a, b)
+    ? (a: RowLike, b: RowLike) => sign * ((a.waiting! - b.waiting!) || (toDo(a) - toDo(b))) || byLabel(a, b)
     : key === 'label'
       ? (a: RowLike, b: RowLike) => sign * byLabel(a, b)
       : (a: RowLike, b: RowLike) => sign * (VALUE[key](a) - VALUE[key](b)) || byLabel(a, b)
