@@ -9,6 +9,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
 ### Added
 
 - Projects: a "Left" column with every string that has no approved translation. When some of them are in none of the other columns, it links to the "changes requested" filter. The Overview shows the strings left in the four WordPress core development projects together.
@@ -291,7 +293,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.17.1...v0.18.0
