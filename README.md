@@ -4,6 +4,10 @@ A small dashboard for WordPress GTEs (General Translation Editors). Pick a local
 and see at once which WordPress core projects need translation or review, with
 one-click links into translate.wordpress.org.
 
+- **Search** (⌘K, Ctrl+K or `/`): projects, open requests, plugins and themes from the lists and the
+  Top 500 summary, pages, links and locales, from the data the page already has (no extra request).
+  Case and accents do not count. Enter on a project opens its row in Projects and highlights it, also
+  when the tab, the branch filter or your list leaves it out; ⌘/Ctrl+Enter opens it on translate.wordpress.org.
 - **Needs work** (default tab): projects with untranslated or fuzzy strings,
   suggestions waiting for review, or strings with changes requested. Sorted with the review queue first.
 - **Review / Translate / All** tabs; sortable columns; per-row data age.

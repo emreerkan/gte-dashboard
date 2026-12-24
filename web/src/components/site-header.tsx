@@ -1,5 +1,6 @@
 import { FileText } from 'lucide-react'
 import { DevMode } from '@/components/dev-mode'
+import { Search } from '@/components/search'
 import { GitHubLink, REPO } from '@/components/github-link'
 import { SettingsMenu } from '@/components/settings-menu'
 import { Separator } from '@/components/ui/separator'
@@ -37,7 +38,7 @@ export function SiteHeader({ d, title, locale }: { d: Dashboard; title: string; 
       <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-4 md:block" />
       <h1 className="hidden truncate font-medium md:block">{title}</h1>
       {locale && <span className="hidden truncate text-sm text-muted-foreground lg:inline">· {locale}</span>}
-      <div className="ml-auto flex shrink-0 items-center gap-2"><DevMode onChange={d.reload} /><span className="hidden sm:contents"><GitHubLink /></span><SettingsMenu autoRefresh={d.autoRefresh} onAutoRefresh={d.setAutoRefresh} /></div>
+      <div className="ml-auto flex shrink-0 items-center gap-2"><Search d={d} /><DevMode onChange={d.reload} /><span className="hidden sm:contents"><GitHubLink /></span><SettingsMenu autoRefresh={d.autoRefresh} onAutoRefresh={d.setAutoRefresh} /></div>
     </header>
   )
 }

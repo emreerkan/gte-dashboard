@@ -4,8 +4,9 @@ import { api, type Source } from '@/lib/api'
 import { activePause, autoPanels, doneFor, recentFrom, removeRecent, visitRecent, hiddenFor, latestOnly, pruneDone, setDone, startLocale, toggleDone, toggleHidden, viewDue, type DoneMap, type HiddenMap, type Tab } from '@/lib/logic'
 import type { Extras, LocaleInfo, Order, Status } from '@/lib/types'
 
-export type View = 'overview' | 'core' | 'requests' | 'plugins' | 'themes' | 'top' | 'tm' | 'links'
-export const VIEWS: View[] = ['overview', 'core', 'requests', 'plugins', 'themes', 'top', 'tm', 'links']
+import { VIEWS, type View } from '@/lib/views'
+
+export { VIEWS, type View }
 const TABS: Tab[] = ['work', 'review', 'translate', 'all']
 
 const POLL_MS = 10_000
@@ -126,7 +127,11 @@ export function useDashboard() {
 
   useEffect(() => { if (ui.locale) storedLocale.set(ui.locale) }, [ui.locale])
 
+  /** A search jump to one Projects row: `n` grows with each jump, so the same row can be shown again. */
+  const [focus, setFocus] = useState<{ path: string; n: number } | null>(null)
+
   const update = useCallback((patch: Partial<UiState>) => {
+    if ('locale' in patch || (patch.view && patch.view !== 'core')) setFocus(null)
     setUi((prev) => {
       const next = { ...prev, ...patch }
       writeUrl(next)
@@ -134,8 +139,14 @@ export function useDashboard() {
     })
   }, [])
 
+  const focusProject = useCallback((path: string) => {
+    update({ view: 'core' })
+    setFocus((f) => ({ path, n: (f?.n ?? 0) + 1 }))
+  }, [update])
+
   /** The logo: forget the last locale and show the start page (locale picker), with a clean URL. */
   const goHome = useCallback(() => {
+    setFocus(null)
     storedLocale.forget()
     const start: UiState = { locale: null, view: 'overview', tab: 'work', branches: 'latest', order: 'most' }
     writeUrl(start)
@@ -379,7 +390,7 @@ export function useDashboard() {
 
   /** Load the locale data again now (Developer mode changed what the server sends). */
   const reload = useCallback(() => { void loadStatus(); void loadExtras() }, [loadStatus, loadExtras])
-  return { reload, ui, update, goHome, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject, autoRefresh: autoOn, setAutoRefresh, tmEnabled }
+  return { reload, ui, update, goHome, focus, focusProject, locales, status, extras, error, pausedUntil, readOnly, stoppedAt, resumeAt, hidden, toggleProject, done, toggleRequest, setRequestsDone, recent, removeRecentLocale, now: () => Date.now() + skew, refreshPanel, refreshLocale, refreshAll, refreshProject, autoRefresh: autoOn, setAutoRefresh, tmEnabled }
 }
 
 function anyPending(x: Extras): boolean {

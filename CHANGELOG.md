@@ -9,6 +9,10 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+### Added
+
+- Search (⌘K, Ctrl+K or `/`, and a button in the header): projects, open requests, plugins and themes (waiting lists and Top 500 summary), pages, the Links & tools shortcuts and locales, from the data the page already has. No request is sent. Case and accents do not count ("portugues" finds "Português"), and every word must match. Enter on a project opens the Projects view, scrolls to the row and highlights it; when the tab, the branch filter or your list leaves the row out, it is added with the reason. ⌘/Ctrl+Enter opens the result on wordpress.org.
+
 ## [0.22.1] - 2026-12-25
 
 ### Fixed

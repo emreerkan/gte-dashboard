@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/site-header'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { useDashboard, type View } from '@/hooks/use-dashboard'
 import { resumeText } from '@/lib/logic'
+import { VIEW_TITLES } from '@/lib/views'
 import { CoreView } from '@/views/core'
 import { LinksView } from '@/views/links'
 import { OverviewView } from '@/views/overview'
@@ -14,9 +15,7 @@ import { RequestsView } from '@/views/requests'
 import { TmView } from '@/views/tm'
 import { TopView } from '@/views/top'
 
-const TITLES: Record<View, string> = {
-  overview: 'Overview', core: 'Projects', requests: 'Open requests', plugins: 'Plugins', themes: 'Themes', top: 'Top 500', tm: 'TM proposals', links: 'Links & tools',
-}
+const TITLES = VIEW_TITLES
 
 export default function App() {
   const d = useDashboard()

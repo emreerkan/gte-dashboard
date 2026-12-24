@@ -14,7 +14,9 @@ import { useSelection, type Selection } from '@/hooks/use-selection'
 import { derive } from '@/lib/derive'
 import { durationText, filterRows, formatAge, formatEta, rowLimitState, sortRows, unknownNote, type SortKey, type Tab, panelSource } from '@/lib/logic'
 import { SourceLink } from '@/components/source-link'
+import { focusRows } from '@/lib/search'
 import type { Row } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 /** Older servers do not send their core lock. */
 const MIN_AGE_MS = 120_000
@@ -64,7 +66,24 @@ export function CoreView({ d }: { d: Dashboard }) {
   }, [waitUntil])
   const x = status ? derive(status, null, ui.branches, ui.order, d.hidden) : null
   // While editing the list, hidden projects stay in the table (dimmed) so they can be shown again.
-  const rows = x ? sortRows(filterRows(editing ? x.shown : x.rows, ui.tab), sort.key, sort.dir) : []
+  // A search jump adds the row when this view leaves it out, with the reason.
+  const focusPath = editing ? null : d.focus?.path ?? null
+  const focused = x && status ? focusRows(filterRows(editing ? x.shown : x.rows, ui.tab), status.rows, focusPath, { hidden: d.hidden, branchPaths: new Set(x.shown.map((r) => r.path)) }) : null
+  const rows = focused ? sortRows(focused.rows, sort.key, sort.dir) : []
+  const [flash, setFlash] = useState<string | null>(null)
+  const hasStatus = Boolean(status)
+  useEffect(() => {
+    if (!focusPath || !hasStatus) return
+    const el = document.querySelector(`[data-path="${CSS.escape(focusPath)}"]`)
+    if (!el) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+    setFlash(focusPath)
+    const id = window.setTimeout(() => setFlash(null), 2500)
+    return () => window.clearTimeout(id)
+    // Each jump (d.focus.n) runs it once, also for the same row.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.focus?.n, hasStatus])
   // Rows without a translation set have no page to open.
   const sel = useSelection(editing ? [] : rows.filter((r) => r.links).map((r) => r.path), ui.locale)
   const open = useOpenSelected(sel, (path) => rows.find((r) => r.path === path)?.links?.set ?? null)
@@ -148,7 +167,7 @@ export function CoreView({ d }: { d: Dashboard }) {
             </TableHeader>
             <TableBody>
               {rows.map((r) => (
-                <CoreRow key={r.path} r={r} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={rowMinAge} limited={limit.locked ? limit.text : null} onRefresh={() => d.refreshProject(r.path)}
+                <CoreRow key={r.path} r={r} mark={r.path === focusPath ? focused?.mark ?? null : null} flash={r.path === flash} now={now} paused={paused} readOnly={d.readOnly} minAgeMs={rowMinAge} limited={limit.locked ? limit.text : null} onRefresh={() => d.refreshProject(r.path)}
                   edit={editing ? { hidden: hiddenSet.has(r.path), toggle: () => d.toggleProject(r.path) } : null} sel={editing ? null : sel} />
               ))}
             </TableBody>
@@ -164,11 +183,11 @@ export function CoreView({ d }: { d: Dashboard }) {
   )
 }
 
-function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit, sel }: { r: Row; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; limited: string | null; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null; sel: Selection | null }) {
+function CoreRow({ r, mark, flash, now, paused, readOnly, minAgeMs, limited, onRefresh, edit, sel }: { r: Row; mark: string | null; flash: boolean; now: number; paused: boolean; readOnly: boolean; minAgeMs: number; limited: string | null; onRefresh: () => void; edit: { hidden: boolean; toggle: () => void } | null; sel: Selection | null }) {
   const recent = r.fetchedAt !== null && now - r.fetchedAt <= minAgeMs
   const picked = sel?.selected.has(r.path) ?? false
   return (
-    <TableRow className={edit?.hidden ? 'opacity-50' : r.refresh === 'queued' ? 'opacity-60' : undefined} data-state={picked ? 'selected' : undefined}>
+    <TableRow data-path={r.path} className={cn('transition-colors duration-700', flash && 'bg-primary/15', edit?.hidden ? 'opacity-50' : r.refresh === 'queued' ? 'opacity-60' : undefined)} data-state={picked ? 'selected' : undefined}>
       {sel && (
         <TableCell className="w-10">
           <RowCheckbox sel={sel} id={r.path} label={`Select ${r.label}`} disabled={!r.links} />
@@ -183,6 +202,7 @@ function CoreRow({ r, now, paused, readOnly, minAgeMs, limited, onRefresh, edit,
       )}
       <TableCell className="whitespace-normal">
         {r.links ? <a target="_blank" rel="noreferrer" className="link" href={r.links.set}>{r.label}</a> : r.label}
+        {mark && <span className="ml-2 text-xs text-muted-foreground">({mark})</span>}
       </TableCell>
       {r.state === 'ok' ? (
         <>
