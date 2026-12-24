@@ -9,6 +9,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-25
+
 ### Added
 
 - Search (⌘K, Ctrl+K or `/`, and a button in the header): projects, open requests, plugins and themes (waiting lists and Top 500 summary), pages, the Links & tools shortcuts and locales, from the data the page already has. No request is sent. Case and accents do not count ("portugues" finds "Português"), and every word must match. Enter on a project opens the Projects view, scrolls to the row and highlights it; when the tab, the branch filter or your list leaves the row out, it is added with the reason. ⌘/Ctrl+Enter opens the result on wordpress.org.
@@ -309,7 +311,8 @@ Versions before 0.8.0 were assigned afterwards, to group the history into meanin
 - Project store with atomic JSON persistence.
 - HTTP server, dashboard page and locale list.
 
-[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/emreerkan/gte-dashboard/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/emreerkan/gte-dashboard/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/emreerkan/gte-dashboard/compare/v0.20.0...v0.21.0
